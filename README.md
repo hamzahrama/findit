@@ -1,0 +1,49 @@
+# FindIt — Informasi Barang Hilang
+
+Platform untuk membantu masyarakat melaporkan, mencari, dan menemukan
+barang hilang maupun barang temuan.
+
+## Tech Stack
+
+- Frontend: Next.js
+- Backend: NestJS
+- Language: TypeScript
+- Package Manager: pnpm
+- Database: PostgreSQL
+- ORM: Prisma
+
+## Project Structure
+
+- apps/web: Next.js frontend
+- apps/api: NestJS backend
+- packages/shared: Shared types and constants
+- docs: Project documentation
+
+## Development
+
+Install dependencies:
+
+```bash
+pnpm install
+```
+
+Run frontend and backend in separate terminals.
+
+Frontend:
+
+```bash
+cd apps/web
+pnpm dev
+```
+
+Backend:
+
+```bash
+cd apps/api
+pnpm start:dev
+```
+
+## Local URLs
+
+- Frontend: http://localhost:3000
+- Backend: http://localhost:3001
