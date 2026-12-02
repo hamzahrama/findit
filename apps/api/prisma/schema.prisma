@@ -54,39 +54,40 @@ enum NotificationType {
 }
 
 model User {
-  id           String         @id @default(uuid()) @db.Uuid
-  name         String
-  email        String         @unique
-  passwordHash String
-  phone        String?
-  role         UserRole       @default(USER)
-  reports      Report[]
-  claims       Claim[]        @relation("ClaimantClaims")
-  sentMessages Message[]      @relation("MessageSender")
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
+  email         String         @unique
+  passwordHash  String
+  phone         String?
+  role          UserRole       @default(USER)
+  reports       Report[]
+  claims        Claim[]        @relation("ClaimantClaims")
+  sentMessages  Message[]      @relation("MessageSender")
   notifications Notification[]
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  refreshTokens RefreshToken[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@map("users")
 }
 
 model Report {
-  id          String       @id @default(uuid()) @db.Uuid
-  userId      String       @db.Uuid
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type        ReportType
-  title       String
-  description String       @db.Text
-  category    String
-  location    String
-  eventDate   DateTime
-  status      ReportStatus @default(ACTIVE)
-  images      ReportImage[]
-  claims      Claim[]
-  lostMatches Match[]      @relation("LostReportMatches")
-  foundMatches Match[]     @relation("FoundReportMatches")
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @db.Uuid
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         ReportType
+  title        String
+  description  String        @db.Text
+  category     String
+  location     String
+  eventDate    DateTime
+  status       ReportStatus  @default(ACTIVE)
+  images       ReportImage[]
+  claims       Claim[]
+  lostMatches  Match[]       @relation("LostReportMatches")
+  foundMatches Match[]       @relation("FoundReportMatches")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@index([type, status])
   @@index([category])
@@ -96,13 +97,13 @@ model Report {
 }
 
 model ReportImage {
-  id        String   @id @default(uuid()) @db.Uuid
-  reportId  String   @db.Uuid
-  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  imageUrl  String
+  id          String   @id @default(uuid()) @db.Uuid
+  reportId    String   @db.Uuid
+  report      Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  imageUrl    String
   storagePath String?
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
 
   @@index([reportId])
   @@map("report_images")
@@ -128,14 +129,14 @@ model Claim {
 }
 
 model Message {
-  id        String   @id @default(uuid()) @db.Uuid
-  claimId   String   @db.Uuid
-  claim     Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
-  senderId  String   @db.Uuid
-  sender    User     @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  content   String   @db.Text
+  id        String    @id @default(uuid()) @db.Uuid
+  claimId   String    @db.Uuid
+  claim     Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  senderId  String    @db.Uuid
+  sender    User      @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  content   String    @db.Text
   readAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([claimId, createdAt])
   @@index([senderId])
@@ -174,18 +175,34 @@ model Notification {
 }
 
 model Match {
-  id           String      @id @default(uuid()) @db.Uuid
-  lostReportId String      @db.Uuid
-  lostReport   Report      @relation("LostReportMatches", fields: [lostReportId], references: [id], onDelete: Cascade)
-  foundReportId String     @db.Uuid
-  foundReport  Report      @relation("FoundReportMatches", fields: [foundReportId], references: [id], onDelete: Cascade)
-  score        Float       @default(0)
-  status       MatchStatus @default(SUGGESTED)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id            String      @id @default(uuid()) @db.Uuid
+  lostReportId  String      @db.Uuid
+  lostReport    Report      @relation("LostReportMatches", fields: [lostReportId], references: [id], onDelete: Cascade)
+  foundReportId String      @db.Uuid
+  foundReport   Report      @relation("FoundReportMatches", fields: [foundReportId], references: [id], onDelete: Cascade)
+  score         Float       @default(0)
+  status        MatchStatus @default(SUGGESTED)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
   @@unique([lostReportId, foundReportId])
   @@index([lostReportId, status])
   @@index([foundReportId, status])
   @@map("matches")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }

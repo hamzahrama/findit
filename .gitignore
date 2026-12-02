@@ -43,3 +43,4 @@ skills-lock.json
 
 # Project notes
 backlog.txt
+*.tsbuildinfo
