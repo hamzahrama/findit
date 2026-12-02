@@ -1,19 +1,28 @@
 # Dependencies
-node_modules
-.pnpm-store
+node_modules/
+.pnpm-store/
 
-# Environment variables
+# Environment variables & Secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+.secrets/
 
 # Next.js
 .next/
 out/
 
-# NestJS / Build
+# NestJS / Build / Test
 dist/
 coverage/
+
+# Prisma
+generated/
 
 # Logs
 *.log
@@ -26,4 +35,11 @@ pnpm-debug.log*
 !.vscode/extensions.json
 .idea/
 
+# AI / Agent helpers
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+
+# Project notes
 backlog.txt
