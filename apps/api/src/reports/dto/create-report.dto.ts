@@ -1,14 +1,31 @@
 import {
+    ArrayMaxSize,
+    IsArray,
     IsDateString,
     IsEnum,
+    IsOptional,
     IsString,
+    IsUrl,
     MaxLength,
     MinLength,
+    ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export enum ReportType {
     LOST = 'LOST',
     FOUND = 'FOUND',
+}
+
+export class ReportImageInputDto {
+    @IsUrl({ require_tld: false })
+    @MaxLength(1000)
+    imageUrl!: string;
+
+    @IsString()
+    @MinLength(1)
+    @MaxLength(500)
+    storagePath!: string;
 }
 
 export class CreateReportDto {
@@ -37,4 +54,11 @@ export class CreateReportDto {
 
     @IsDateString()
     eventDate!: string;
+
+    @IsOptional()
+    @IsArray()
+    @ArrayMaxSize(5)
+    @ValidateNested({ each: true })
+    @Type(() => ReportImageInputDto)
+    images?: ReportImageInputDto[];
 }

@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StorageService } from '../storage/storage.service.js';
 import { CreateReportDto } from './dto/create-report.dto.js';
 
 const REPORT_INCLUDE = {
@@ -18,9 +19,25 @@ const REPORT_INCLUDE = {
 
 @Injectable()
 export class ReportsService {
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly storageService: StorageService,
+    ) { }
 
     async create(userId: string, dto: CreateReportDto) {
+        if (dto.images && dto.images.length > 0) {
+            for (const img of dto.images) {
+                if (!img.storagePath) {
+                    throw new BadRequestException('storagePath is required for report images');
+                }
+                await this.storageService.verifyUploadedReportImage(
+                    userId,
+                    img.storagePath,
+                    img.imageUrl,
+                );
+            }
+        }
+
         return this.prisma.report.create({
             data: {
                 userId,
@@ -30,6 +47,17 @@ export class ReportsService {
                 category: dto.category.trim(),
                 location: dto.location.trim(),
                 eventDate: new Date(dto.eventDate),
+                ...(dto.images && dto.images.length > 0
+                    ? {
+                        images: {
+                            create: dto.images.map((img, index) => ({
+                                imageUrl: img.imageUrl,
+                                storagePath: img.storagePath ?? null,
+                                sortOrder: index,
+                            })),
+                        },
+                    }
+                    : {}),
             },
             include: REPORT_INCLUDE,
         });
