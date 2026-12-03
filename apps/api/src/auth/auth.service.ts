@@ -274,7 +274,25 @@ export class AuthService {
             refreshToken: newRefreshToken,
         };
     }
+    async getProfile(userId: string) {
+        const user = await this.prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+                role: true,
+                createdAt: true,
+            },
+        });
 
+        if (!user) {
+            throw new UnauthorizedException('Pengguna tidak ditemukan');
+        }
+
+        return user;
+    }
     async logout(token?: string) {
         if (!token) return;
 

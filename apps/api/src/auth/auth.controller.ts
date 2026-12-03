@@ -1,11 +1,13 @@
 import {
     Body,
     Controller,
+    Get,
     HttpCode,
     HttpStatus,
     Post,
     Req,
     Res,
+    UseGuards,
 } from '@nestjs/common';
 import {
     ApiOperation,
@@ -15,6 +17,9 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from './jwt-auth.guard.js';
+import type { AuthenticatedRequest } from './jwt-auth.guard.js';
 
 const COOKIE_NAME = 'refreshToken';
 const COOKIE_PATH = '/api/v1/auth';
@@ -46,6 +51,14 @@ export class AuthController {
             sameSite: 'lax',
             path: COOKIE_PATH,
         });
+    }
+
+    @Get('me')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Get current authenticated user' })
+    getProfile(@Req() request: AuthenticatedRequest) {
+        return this.auth.getProfile(request.user.sub);
     }
 
     @Post('register')

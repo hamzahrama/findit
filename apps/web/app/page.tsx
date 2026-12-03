@@ -1,69 +1,164 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import Link from 'next/link';
+import { useAuth } from '@/components/auth-provider';
+
+export default function HomePage() {
+  const { user, isLoading, logout } = useAuth();
+
+  async function handleLogout() {
+    await logout();
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-white">
+      <header className="site-header">
+        <div className="container-main flex h-20 items-center justify-between">
+          <Link href="/" className="brand">
+            <span className="brand-icon">F</span>
+            FindIt
+          </Link>
+
+          <nav className="flex items-center gap-3">
+            {isLoading ? (
+              <span className="text-sm text-gray-400">Memuat...</span>
+            ) : user ? (
+              <>
+                <span className="hidden text-sm text-gray-600 sm:inline">
+                  Halo, {user.name}
+                </span>
+                <button
+                  onClick={handleLogout}
+                  className="secondary-button"
+                >
+                  Keluar
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="nav-link">
+                  Masuk
+                </Link>
+                <Link href="/register" className="nav-button">
+                  Daftar
+                </Link>
+              </>
+            )}
+          </nav>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+
+      <section className="hero-section">
+        <div className="container-main grid items-center gap-12 py-24 md:grid-cols-2 md:py-32">
+          <div>
+            <span className="hero-tag">
+              PLATFORM INFORMASI BARANG HILANG
+            </span>
+
+            <h1 className="hero-title mt-7">
+              Barang hilang?
+              <br />
+              <span className="text-blue-600">
+                Temukan kembali.
+              </span>
+            </h1>
+
+            <p className="mt-6 max-w-lg text-lg leading-8 text-gray-600">
+              FindIt membantu menghubungkan orang yang kehilangan
+              barang dengan orang yang menemukannya. Satu informasi
+              bisa membuat barang kembali ke pemiliknya.
+            </p>
+
+            <div className="mt-9 flex flex-wrap gap-4">
+              {user ? (
+                <button className="primary-button max-w-52">
+                  Mulai jelajahi
+                </button>
+              ) : (
+                <>
+                  <Link href="/register" className="nav-button px-7 py-3">
+                    Mulai sekarang →
+                  </Link>
+                  <Link href="/login" className="secondary-button px-7 py-3">
+                    Masuk akun
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="hero-visual">
+            <div className="hero-illustration">
+              <div className="illustration-icon">⌕</div>
+              <p className="mt-5 text-xl font-semibold text-gray-900">
+                Setiap barang punya cerita.
+              </p>
+              <p className="mt-2 text-sm text-gray-500">
+                Bantu ceritanya berakhir dengan baik.
+              </p>
+              <div className="mt-8 grid grid-cols-2 gap-3">
+                <div className="stat-card">
+                  <span className="text-2xl">🔎</span>
+                  <span className="mt-2 text-sm font-medium">Cari barang</span>
+                </div>
+                <div className="stat-card">
+                  <span className="text-2xl">🤝</span>
+                  <span className="mt-2 text-sm font-medium">Bantu sesama</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section className="container-main py-20">
+        <div className="text-center">
+          <p className="eyebrow">MUDAH DAN PRAKTIS</p>
+          <h2 className="section-title mt-3">
+            Temukan barang dengan lebih mudah
+          </h2>
+        </div>
+
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {[
+            {
+              number: '01',
+              title: 'Laporkan barang',
+              description:
+                'Bagikan informasi barang yang hilang atau ditemukan.',
+            },
+            {
+              number: '02',
+              title: 'Temukan kecocokan',
+              description:
+                'Telusuri informasi dan temukan barang yang sesuai.',
+            },
+            {
+              number: '03',
+              title: 'Kembalikan barang',
+              description:
+                'Hubungi pihak terkait dan bantu barang kembali.',
+            },
+          ].map((item) => (
+            <article key={item.number} className="feature-card">
+              <span className="feature-number">{item.number}</span>
+              <h3 className="mt-5 text-lg font-semibold text-gray-900">
+                {item.title}
+              </h3>
+              <p className="mt-3 text-sm leading-7 text-gray-600">
+                {item.description}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <footer className="border-t border-gray-100 py-8">
+        <div className="container-main flex flex-col justify-between gap-3 text-sm text-gray-500 sm:flex-row">
+          <span>© 2026 FindIt. Informasi Barang Hilang.</span>
+          <span>Dibuat untuk membantu sesama.</span>
+        </div>
+      </footer>
+    </main>
   );
 }
