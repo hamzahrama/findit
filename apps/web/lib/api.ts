@@ -113,3 +113,75 @@ export async function apiRequest<T>(
 
   return data as T;
 }
+
+export type ReportType = 'LOST' | 'FOUND';
+
+export interface ReportImage {
+  id: string;
+  imageUrl: string;
+  storagePath: string | null;
+  sortOrder: number;
+}
+
+export interface ReportItem {
+  id: string;
+  type: ReportType;
+  title: string;
+  description: string;
+  category: string;
+  location: string;
+  eventDate: string;
+  status: string;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string;
+  };
+  images: ReportImage[];
+}
+
+export interface ReportsListResponse {
+  items: ReportItem[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface ListReportsParams {
+  q?: string;
+  type?: ReportType | '';
+  category?: string;
+  page?: number;
+  limit?: number;
+}
+
+export async function fetchReports(
+  params: ListReportsParams = {},
+  signal?: AbortSignal,
+): Promise<ReportsListResponse> {
+  const searchParams = new URLSearchParams();
+
+  if (params.q?.trim()) {
+    searchParams.set('q', params.q.trim());
+  }
+  if (params.type) {
+    searchParams.set('type', params.type);
+  }
+  if (params.category?.trim()) {
+    searchParams.set('category', params.category.trim());
+  }
+  if (params.page && params.page > 1) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params.limit) {
+    searchParams.set('limit', String(params.limit));
+  }
+
+  const query = searchParams.toString();
+  const path = query ? `/reports?${query}` : '/reports';
+
+  return apiRequest<ReportsListResponse>(path, { signal }, false);
+}

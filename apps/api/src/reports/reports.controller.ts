@@ -5,6 +5,7 @@ import {
     Param,
     ParseUUIDPipe,
     Post,
+    Query,
     Req,
     UseGuards,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard.js';
 import { CreateReportDto } from './dto/create-report.dto.js';
 import { CreateUploadUrlDto } from './dto/create-upload-url.dto.js';
+import { ListReportsDto } from './dto/list-reports.dto.js';
 import { ReportsService } from './reports.service.js';
 import { StorageService } from '../storage/storage.service.js';
 
@@ -52,9 +54,9 @@ export class ReportsController {
     }
 
     @Get()
-    @ApiOperation({ summary: 'List all reports' })
-    findAll() {
-        return this.reportsService.findAll();
+    @ApiOperation({ summary: 'List reports with search, filter, and pagination' })
+    findAll(@Query() query: ListReportsDto) {
+        return this.reportsService.findAll(query);
     }
 
     @Get(':id')

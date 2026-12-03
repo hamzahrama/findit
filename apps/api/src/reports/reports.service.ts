@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { CreateReportDto } from './dto/create-report.dto.js';
+import { ListReportsDto } from './dto/list-reports.dto.js';
 
 const REPORT_INCLUDE = {
     user: {
@@ -63,13 +64,49 @@ export class ReportsService {
         });
     }
 
-    async findAll() {
-        return this.prisma.report.findMany({
-            orderBy: {
-                createdAt: 'desc',
+    async findAll(query: ListReportsDto = {}) {
+        const page = query.page ?? 1;
+        const limit = query.limit ?? 9;
+        const skip = (page - 1) * limit;
+        const search = query.q?.trim();
+        const category = query.category?.trim();
+
+        const where = {
+            ...(query.type ? { type: query.type } : {}),
+            ...(category ? { category: { equals: category, mode: 'insensitive' as const } } : {}),
+            ...(search
+                ? {
+                    OR: [
+                        { title: { contains: search, mode: 'insensitive' as const } },
+                        { description: { contains: search, mode: 'insensitive' as const } },
+                        { location: { contains: search, mode: 'insensitive' as const } },
+                    ],
+                }
+                : {}),
+        };
+
+        const [items, total] = await Promise.all([
+            this.prisma.report.findMany({
+                where,
+                orderBy: {
+                    createdAt: 'desc',
+                },
+                skip,
+                take: limit,
+                include: REPORT_INCLUDE,
+            }),
+            this.prisma.report.count({ where }),
+        ]);
+
+        return {
+            items,
+            meta: {
+                total,
+                page,
+                limit,
+                totalPages: Math.max(1, Math.ceil(total / limit)),
             },
-            include: REPORT_INCLUDE,
-        });
+        };
     }
 
     async findOne(id: string) {
