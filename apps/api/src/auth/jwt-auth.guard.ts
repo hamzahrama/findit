@@ -7,7 +7,8 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 
-interface AccessPayload {
+
+export interface AccessPayload {
     sub: string;
     email: string;
     role: string;
