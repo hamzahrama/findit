@@ -124,6 +124,9 @@ export default function HomePage() {
                 <Link href="/reports/new" className="nav-button">
                   Buat laporan
                 </Link>
+                <Link href="/reports/my" className="secondary-button">
+                  Laporan saya
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="secondary-button"

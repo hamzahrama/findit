@@ -115,6 +115,7 @@ export async function apiRequest<T>(
 }
 
 export type ReportType = 'LOST' | 'FOUND';
+export type ReportStatus = 'ACTIVE' | 'RESOLVED' | 'CLOSED';
 
 export interface ReportImage {
   id: string;
@@ -131,7 +132,7 @@ export interface ReportItem {
   category: string;
   location: string;
   eventDate: string;
-  status: string;
+  status: ReportStatus;
   createdAt: string;
   user: {
     id: string;
@@ -158,10 +159,7 @@ export interface ListReportsParams {
   limit?: number;
 }
 
-export async function fetchReports(
-  params: ListReportsParams = {},
-  signal?: AbortSignal,
-): Promise<ReportsListResponse> {
+function buildReportsQuery(params: ListReportsParams): string {
   const searchParams = new URLSearchParams();
 
   if (params.q?.trim()) {
@@ -180,7 +178,14 @@ export async function fetchReports(
     searchParams.set('limit', String(params.limit));
   }
 
-  const query = searchParams.toString();
+  return searchParams.toString();
+}
+
+export async function fetchReports(
+  params: ListReportsParams = {},
+  signal?: AbortSignal,
+): Promise<ReportsListResponse> {
+  const query = buildReportsQuery(params);
   const path = query ? `/reports?${query}` : '/reports';
 
   return apiRequest<ReportsListResponse>(path, { signal }, false);
@@ -259,4 +264,59 @@ export async function createReport(
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+export interface UpdateReportInput {
+  type?: ReportType;
+  title?: string;
+  description?: string;
+  category?: string;
+  location?: string;
+  eventDate?: string;
+}
+
+export async function fetchMyReports(
+  params: ListReportsParams = {},
+  signal?: AbortSignal,
+): Promise<ReportsListResponse> {
+  const query = buildReportsQuery(params);
+  const path = query ? `/reports/my?${query}` : '/reports/my';
+
+  return apiRequest<ReportsListResponse>(path, { signal });
+}
+
+export async function fetchMyReportById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ReportItem> {
+  return apiRequest<ReportItem>(
+    `/reports/my/${encodeURIComponent(id)}`,
+    { signal },
+  );
+}
+
+export async function updateMyReport(
+  id: string,
+  input: UpdateReportInput,
+): Promise<ReportItem> {
+  return apiRequest<ReportItem>(`/reports/my/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function closeMyReport(id: string): Promise<ReportItem> {
+  return apiRequest<ReportItem>(
+    `/reports/my/${encodeURIComponent(id)}/close`,
+    { method: 'PATCH' },
+  );
+}
+
+export async function deleteMyReport(
+  id: string,
+): Promise<{ id: string; deletedAt: string }> {
+  return apiRequest<{ id: string; deletedAt: string }>(
+    `/reports/my/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
 }

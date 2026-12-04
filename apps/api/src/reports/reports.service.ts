@@ -1,8 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
-import { CreateReportDto } from './dto/create-report.dto.js';
+import { CreateReportDto, ReportType } from './dto/create-report.dto.js';
 import { ListReportsDto } from './dto/list-reports.dto.js';
+import { UpdateReportDto } from './dto/update-report.dto.js';
 
 const REPORT_INCLUDE = {
     user: {
@@ -17,6 +22,44 @@ const REPORT_INCLUDE = {
         },
     },
 };
+
+function buildReportWhere(query: ListReportsDto, userId?: string) {
+    const search = query.q?.trim();
+    const category = query.category?.trim();
+
+    return {
+        deletedAt: null,
+        ...(userId ? { userId } : { status: 'ACTIVE' as const }),
+        ...(query.type ? { type: query.type } : {}),
+        ...(category
+            ? { category: { equals: category, mode: 'insensitive' as const } }
+            : {}),
+        ...(search
+            ? {
+                  OR: [
+                      {
+                          title: {
+                              contains: search,
+                              mode: 'insensitive' as const,
+                          },
+                      },
+                      {
+                          description: {
+                              contains: search,
+                              mode: 'insensitive' as const,
+                          },
+                      },
+                      {
+                          location: {
+                              contains: search,
+                              mode: 'insensitive' as const,
+                          },
+                      },
+                  ],
+              }
+            : {}),
+    };
+}
 
 @Injectable()
 export class ReportsService {
@@ -61,29 +104,25 @@ export class ReportsService {
                     : {}),
             },
             include: REPORT_INCLUDE,
+            omit: { deletedAt: true },
         });
     }
 
     async findAll(query: ListReportsDto = {}) {
+        return this.findReports(buildReportWhere(query), query);
+    }
+
+    async findMine(userId: string, query: ListReportsDto = {}) {
+        return this.findReports(buildReportWhere(query, userId), query);
+    }
+
+    private async findReports(
+        where: ReturnType<typeof buildReportWhere>,
+        query: ListReportsDto,
+    ) {
         const page = query.page ?? 1;
         const limit = query.limit ?? 9;
         const skip = (page - 1) * limit;
-        const search = query.q?.trim();
-        const category = query.category?.trim();
-
-        const where = {
-            ...(query.type ? { type: query.type } : {}),
-            ...(category ? { category: { equals: category, mode: 'insensitive' as const } } : {}),
-            ...(search
-                ? {
-                    OR: [
-                        { title: { contains: search, mode: 'insensitive' as const } },
-                        { description: { contains: search, mode: 'insensitive' as const } },
-                        { location: { contains: search, mode: 'insensitive' as const } },
-                    ],
-                }
-                : {}),
-        };
 
         const [items, total] = await Promise.all([
             this.prisma.report.findMany({
@@ -94,6 +133,7 @@ export class ReportsService {
                 skip,
                 take: limit,
                 include: REPORT_INCLUDE,
+                omit: { deletedAt: true },
             }),
             this.prisma.report.count({ where }),
         ]);
@@ -109,10 +149,11 @@ export class ReportsService {
         };
     }
 
-    async findOne(id: string) {
-        const report = await this.prisma.report.findUnique({
-            where: { id },
+    async findMineById(userId: string, id: string) {
+        const report = await this.prisma.report.findFirst({
+            where: { id, userId, deletedAt: null },
             include: REPORT_INCLUDE,
+            omit: { deletedAt: true },
         });
 
         if (!report) {
@@ -120,5 +161,100 @@ export class ReportsService {
         }
 
         return report;
+    }
+
+    async findOne(id: string) {
+        const report = await this.prisma.report.findUnique({
+            where: { id, deletedAt: null },
+            include: REPORT_INCLUDE,
+            omit: { deletedAt: true },
+        });
+
+        if (!report) {
+            throw new NotFoundException('Report not found');
+        }
+
+        return report;
+    }
+
+    async updateMine(
+        userId: string,
+        id: string,
+        dto: UpdateReportDto,
+    ) {
+        const data: {
+            type?: ReportType;
+            title?: string;
+            description?: string;
+            category?: string;
+            location?: string;
+            eventDate?: Date;
+        } = {};
+
+        if (dto.type !== undefined) data.type = dto.type;
+        if (dto.title !== undefined) data.title = dto.title.trim();
+        if (dto.description !== undefined) {
+            data.description = dto.description.trim();
+        }
+        if (dto.category !== undefined) data.category = dto.category.trim();
+        if (dto.location !== undefined) data.location = dto.location.trim();
+        if (dto.eventDate !== undefined) {
+            data.eventDate = new Date(dto.eventDate);
+        }
+
+        if (Object.keys(data).length === 0) {
+            throw new BadRequestException('At least one report field is required');
+        }
+
+        if (data.title !== undefined && data.title.length < 3) {
+            throw new BadRequestException('Title must not be blank');
+        }
+        if (data.description !== undefined && data.description.length < 10) {
+            throw new BadRequestException('Description must not be blank');
+        }
+        if (data.category !== undefined && data.category.length < 2) {
+            throw new BadRequestException('Category must not be blank');
+        }
+        if (data.location !== undefined && data.location.length < 2) {
+            throw new BadRequestException('Location must not be blank');
+        }
+
+        const result = await this.prisma.report.updateMany({
+            where: { id, userId, deletedAt: null },
+            data,
+        });
+
+        if (result.count === 0) {
+            throw new NotFoundException('Report not found');
+        }
+
+        return this.findMineById(userId, id);
+    }
+
+    async closeMine(userId: string, id: string) {
+        const result = await this.prisma.report.updateMany({
+            where: { id, userId, deletedAt: null },
+            data: { status: 'CLOSED' },
+        });
+
+        if (result.count === 0) {
+            throw new NotFoundException('Report not found');
+        }
+
+        return this.findMineById(userId, id);
+    }
+
+    async deleteMine(userId: string, id: string) {
+        const deletedAt = new Date();
+        const result = await this.prisma.report.updateMany({
+            where: { id, userId, deletedAt: null },
+            data: { deletedAt },
+        });
+
+        if (result.count === 0) {
+            throw new NotFoundException('Report not found');
+        }
+
+        return { id, deletedAt };
     }
 }

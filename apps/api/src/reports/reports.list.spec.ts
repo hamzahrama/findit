@@ -40,6 +40,8 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
         expect(mockFindMany).toHaveBeenCalledWith(
             expect.objectContaining({
                 where: {
+                    status: 'ACTIVE',
+                    deletedAt: null,
                     OR: [
                         { title: { contains: 'dompet', mode: 'insensitive' } },
                         { description: { contains: 'dompet', mode: 'insensitive' } },
@@ -59,6 +61,8 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
         expect(mockFindMany).toHaveBeenCalledWith(
             expect.objectContaining({
                 where: {
+                    status: 'ACTIVE',
+                    deletedAt: null,
                     type: ReportType.FOUND,
                     category: { equals: 'Elektronik', mode: 'insensitive' },
                 },
@@ -80,6 +84,25 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
             page: 2,
             limit: 6,
             totalPages: 3,
+        });
+    });
+
+    it('only lists active reports that have not been soft-deleted publicly', async () => {
+        await reportsService.findAll();
+
+        expect(mockFindMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    status: 'ACTIVE',
+                    deletedAt: null,
+                }),
+            }),
+        );
+        expect(mockCount).toHaveBeenCalledWith({
+            where: expect.objectContaining({
+                status: 'ACTIVE',
+                deletedAt: null,
+            }),
         });
     });
 });
