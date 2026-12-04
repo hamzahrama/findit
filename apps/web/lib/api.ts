@@ -192,3 +192,71 @@ export async function fetchReportById(
 ): Promise<ReportItem> {
   return apiRequest<ReportItem>(`/reports/${encodeURIComponent(id)}`, { signal }, false);
 }
+
+export interface CreateReportImageInput {
+  imageUrl: string;
+  storagePath: string;
+}
+
+export interface CreateReportInput {
+  type: ReportType;
+  title: string;
+  description: string;
+  category: string;
+  location: string;
+  eventDate: string;
+  images: CreateReportImageInput[];
+}
+
+interface SignedReportUploadUrl {
+  signedUrl: string;
+  token: string;
+  storagePath: string;
+  publicUrl: string;
+}
+
+export async function uploadReportImage(
+  file: File,
+): Promise<CreateReportImageInput> {
+  const upload = await apiRequest<SignedReportUploadUrl>(
+    '/reports/upload-url',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: file.name,
+        mimeType: file.type,
+        fileSize: file.size,
+      }),
+    },
+  );
+
+  const response = await fetch(upload.signedUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type,
+      'x-upsert': 'false',
+    },
+    body: file,
+  });
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Gagal mengunggah gambar (HTTP ${response.status}).`,
+      response.status,
+    );
+  }
+
+  return {
+    imageUrl: upload.publicUrl,
+    storagePath: upload.storagePath,
+  };
+}
+
+export async function createReport(
+  input: CreateReportInput,
+): Promise<ReportItem> {
+  return apiRequest<ReportItem>('/reports', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}

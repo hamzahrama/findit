@@ -121,6 +121,9 @@ export default function HomePage() {
                 <span className="hidden text-sm text-gray-600 sm:inline">
                   Halo, {user.name}
                 </span>
+                <Link href="/reports/new" className="nav-button">
+                  Buat laporan
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="secondary-button"
