@@ -185,3 +185,10 @@ export async function fetchReports(
 
   return apiRequest<ReportsListResponse>(path, { signal }, false);
 }
+
+export async function fetchReportById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ReportItem> {
+  return apiRequest<ReportItem>(`/reports/${encodeURIComponent(id)}`, { signal }, false);
+}

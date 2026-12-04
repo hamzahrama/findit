@@ -377,7 +377,12 @@ export default function HomePage() {
                       </div>
 
                       <h3 className="mt-2 line-clamp-1 text-lg font-semibold text-gray-900">
-                        {report.title}
+                        <Link
+                          href={`/reports/${report.id}`}
+                          className="hover:text-blue-600 hover:underline"
+                        >
+                          {report.title}
+                        </Link>
                       </h3>
 
                       <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600">

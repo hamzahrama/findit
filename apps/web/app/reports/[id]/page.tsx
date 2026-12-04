@@ -1,0 +1,267 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useAuth } from '@/components/auth-provider';
+import { ApiError, fetchReportById, type ReportItem } from '@/lib/api';
+
+function formatDate(dateString: string): string {
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(dateString));
+  } catch {
+    return dateString;
+  }
+}
+
+function ReportDetailContent({ reportId }: { reportId: string }) {
+  const { user } = useAuth();
+
+  const [report, setReport] = useState<ReportItem | null>(null);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [loading, setLoading] = useState(Boolean(reportId));
+  const [notFound, setNotFound] = useState(!reportId);
+  const [error, setError] = useState('');
+  const [claimNotice, setClaimNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
+    if (!reportId) {
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+
+    fetchReportById(reportId, controller.signal)
+      .then((data) => {
+        if (!active) return;
+        setReport(data);
+        setNotFound(false);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!active || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
+          setNotFound(true);
+        } else {
+          setError(
+            err instanceof Error ? err.message : 'Gagal memuat detail laporan.',
+          );
+        }
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [reportId]);
+
+  const isOwner = Boolean(user && report && user.id === report.user.id);
+
+  function handleClaimClick() {
+    if (!user) {
+      return;
+    }
+    if (isOwner) {
+      setClaimNotice('Anda tidak dapat mengajukan klaim pada laporan milik sendiri.');
+      return;
+    }
+    setClaimNotice('Fitur pengajuan klaim akan tersedia pada tahap berikutnya.');
+  }
+
+  return (
+    <main className="min-h-screen bg-gray-50/50">
+      <header className="site-header">
+        <div className="container-main flex h-20 items-center justify-between">
+          <Link href="/" className="brand">
+            <span className="brand-icon">F</span>
+            FindIt
+          </Link>
+
+          <Link href="/" className="secondary-button">
+            ← Kembali ke beranda
+          </Link>
+        </div>
+      </header>
+
+      <div className="container-main py-10">
+        {loading ? (
+          <div className="animate-pulse rounded-2xl border border-gray-200 bg-white p-6 md:p-8">
+            <div className="grid gap-8 md:grid-cols-2">
+              <div className="h-80 rounded-xl bg-gray-100" />
+              <div className="space-y-4">
+                <div className="h-6 w-28 rounded-full bg-gray-100" />
+                <div className="h-8 w-3/4 rounded bg-gray-100" />
+                <div className="h-4 w-1/2 rounded bg-gray-100" />
+                <div className="h-24 w-full rounded bg-gray-100" />
+              </div>
+            </div>
+          </div>
+        ) : notFound ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center">
+            <p className="text-sm font-semibold text-blue-600">404</p>
+            <h1 className="mt-2 text-2xl font-bold text-gray-900">
+              Laporan tidak ditemukan
+            </h1>
+            <p className="mt-2 text-sm text-gray-500">
+              Laporan yang Anda cari tidak tersedia atau ID tidak valid.
+            </p>
+            <Link href="/" className="nav-button mt-6 inline-flex">
+              Kembali ke daftar laporan
+            </Link>
+          </div>
+        ) : error ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
+            <p className="text-sm font-medium text-red-700">{error}</p>
+            <Link href="/" className="secondary-button mt-4 inline-flex">
+              Kembali ke beranda
+            </Link>
+          </div>
+        ) : report ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 md:p-8">
+            <div className="grid gap-8 md:grid-cols-2">
+              <div>
+                <div className="relative h-80 w-full overflow-hidden rounded-xl bg-gray-100 sm:h-96">
+                  {report.images.length > 0 ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={report.images[selectedImageIndex]?.imageUrl}
+                      alt={report.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-sm text-gray-400">
+                      Tidak ada foto
+                    </div>
+                  )}
+                </div>
+
+                {report.images.length > 1 && (
+                  <div className="mt-3 grid grid-cols-5 gap-2">
+                    {report.images.map((img, idx) => (
+                      <button
+                        key={img.id}
+                        type="button"
+                        onClick={() => setSelectedImageIndex(idx)}
+                        aria-label={`Lihat foto ${idx + 1} dari ${report.images.length}`}
+                        aria-pressed={idx === selectedImageIndex}
+                        className={`h-16 overflow-hidden rounded-lg border-2 transition ${
+                          idx === selectedImageIndex
+                            ? 'border-blue-600'
+                            : 'border-transparent opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={img.imageUrl}
+                          alt={`${report.title} ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      report.type === 'LOST'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {report.type === 'LOST' ? 'Kehilangan' : 'Ditemukan'}
+                  </span>
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                    {report.category}
+                  </span>
+                </div>
+
+                <h1 className="mt-4 text-2xl font-bold text-gray-900 md:text-3xl">
+                  {report.title}
+                </h1>
+
+                <div className="mt-4 space-y-2 text-sm text-gray-600">
+                  <p>📍 Lokasi: {report.location}</p>
+                  <p>📅 Tanggal kejadian: {formatDate(report.eventDate)}</p>
+                  <p>👤 Pelapor: {report.user.name}</p>
+                </div>
+
+                <div className="mt-6 border-t border-gray-100 pt-5">
+                  <h2 className="text-sm font-semibold text-gray-900">
+                    Deskripsi
+                  </h2>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-7 text-gray-600">
+                    {report.description}
+                  </p>
+                </div>
+
+                <div className="mt-auto pt-8">
+                  {claimNotice && (
+                    <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                      {claimNotice}
+                    </div>
+                  )}
+
+                  {!user ? (
+                    <Link
+                      href="/login"
+                      className="primary-button inline-flex text-center"
+                    >
+                      Masuk untuk mengajukan klaim
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isOwner}
+                      onClick={handleClaimClick}
+                      className="primary-button"
+                    >
+                      {isOwner ? 'Ini laporan Anda' : 'Ajukan Klaim'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </main>
+  );
+}
+
+function ReportDetailRoute() {
+  const params = useParams<{ id: string }>();
+  const reportId = params?.id ?? '';
+
+  return <ReportDetailContent key={reportId} reportId={reportId} />;
+}
+
+export default function ReportDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-gray-50/50">
+          <div className="container-main py-10 text-center text-sm text-gray-500">
+            Memuat detail laporan...
+          </div>
+        </main>
+      }
+    >
+      <ReportDetailRoute />
+    </Suspense>
+  );
+}
