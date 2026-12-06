@@ -119,6 +119,7 @@ model Claim {
   claimantId  String      @db.Uuid
   claimant    User        @relation("ClaimantClaims", fields: [claimantId], references: [id], onDelete: Cascade)
   description String      @db.Text
+  rejectionReason String? @db.Text
   status      ClaimStatus @default(PENDING)
   messages    Message[]
   handover    Handover?

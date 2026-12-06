@@ -5,7 +5,19 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { CLAIM_VERIFICATION_QUESTION } from './claims.constants.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
+import { RejectClaimDto } from './dto/reject-claim.dto.js';
+
+interface ClaimDecisionRecord {
+    id: string;
+    reportId: string;
+    claimStatus: string;
+    ownerId: string;
+    reportStatus: string;
+    reportDeletedAt: Date | null;
+}
 
 function isPrismaUniqueConstraintError(
     error: unknown,
@@ -21,6 +33,48 @@ function isPrismaUniqueConstraintError(
 @Injectable()
 export class ClaimsService {
     constructor(private readonly prisma: PrismaService) {}
+
+    private async lockClaimForDecision(
+        transaction: Prisma.TransactionClient,
+        claimId: string,
+    ): Promise<ClaimDecisionRecord | null> {
+        const [claim] = await transaction.$queryRaw<ClaimDecisionRecord[]>`
+            SELECT
+                c."id",
+                c."reportId",
+                c."status" AS "claimStatus",
+                r."userId" AS "ownerId",
+                r."status" AS "reportStatus",
+                r."deletedAt" AS "reportDeletedAt"
+            FROM "claims" c
+            INNER JOIN "reports" r ON r."id" = c."reportId"
+            WHERE c."id" = ${claimId}::uuid
+            FOR UPDATE OF r, c
+        `;
+
+        return claim ?? null;
+    }
+
+    private assertOwnerCanDecide(
+        claim: ClaimDecisionRecord | null,
+        ownerId: string,
+    ): asserts claim is ClaimDecisionRecord {
+        if (!claim || claim.ownerId !== ownerId || claim.reportDeletedAt) {
+            throw new NotFoundException('Claim not found');
+        }
+
+        if (claim.reportStatus !== 'ACTIVE') {
+            throw new ConflictException(
+                'Claims can only be decided while the report is active',
+            );
+        }
+
+        if (claim.claimStatus !== 'PENDING') {
+            throw new ConflictException(
+                'Only pending claims can be decided',
+            );
+        }
+    }
 
     async create(claimantId: string, reportId: string, dto: CreateClaimDto) {
         const description = dto.description.trim();
@@ -85,7 +139,7 @@ export class ClaimsService {
                     );
                 }
 
-                return transaction.claim.create({
+                const claim = await transaction.claim.create({
                     data: {
                         reportId,
                         claimantId,
@@ -108,6 +162,11 @@ export class ClaimsService {
                         },
                     },
                 });
+
+                return {
+                    ...claim,
+                    verificationQuestion: CLAIM_VERIFICATION_QUESTION,
+                };
             });
         } catch (error) {
             if (isPrismaUniqueConstraintError(error)) {
@@ -118,5 +177,145 @@ export class ClaimsService {
 
             throw error;
         }
+    }
+
+    async findById(userId: string, claimId: string) {
+        const claim = await this.prisma.claim.findUnique({
+            where: { id: claimId },
+            select: {
+                id: true,
+                reportId: true,
+                claimantId: true,
+                description: true,
+                rejectionReason: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true,
+                claimant: {
+                    select: {
+                        name: true,
+                    },
+                },
+                report: {
+                    select: {
+                        id: true,
+                        title: true,
+                        type: true,
+                        status: true,
+                        userId: true,
+                        user: {
+                            select: {
+                                name: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (
+            !claim ||
+            (claim.claimantId !== userId && claim.report.userId !== userId)
+        ) {
+            throw new NotFoundException('Claim not found');
+        }
+
+        return {
+            id: claim.id,
+            status: claim.status,
+            description: claim.description,
+            rejectionReason: claim.rejectionReason,
+            verificationQuestion: CLAIM_VERIFICATION_QUESTION,
+            createdAt: claim.createdAt,
+            updatedAt: claim.updatedAt,
+            claimant: { name: claim.claimant.name },
+            report: {
+                id: claim.report.id,
+                title: claim.report.title,
+                type: claim.report.type,
+                status: claim.report.status,
+                owner: { name: claim.report.user.name },
+            },
+        };
+    }
+
+    async approve(ownerId: string, claimId: string) {
+        return this.prisma.$transaction(async (transaction) => {
+            const claim = await this.lockClaimForDecision(
+                transaction,
+                claimId,
+            );
+            this.assertOwnerCanDecide(claim, ownerId);
+
+            const approvedClaim = await transaction.claim.findFirst({
+                where: {
+                    reportId: claim.reportId,
+                    status: 'APPROVED',
+                },
+                select: { id: true },
+            });
+
+            if (approvedClaim) {
+                throw new ConflictException(
+                    'Another claim has already been approved for this report',
+                );
+            }
+
+            const updated = await transaction.claim.updateMany({
+                where: {
+                    id: claimId,
+                    status: 'PENDING',
+                },
+                data: { status: 'APPROVED' },
+            });
+
+            if (updated.count !== 1) {
+                throw new ConflictException(
+                    'Only pending claims can be decided',
+                );
+            }
+
+            return { id: claimId, status: 'APPROVED' as const };
+        });
+    }
+
+    async reject(ownerId: string, claimId: string, dto: RejectClaimDto) {
+        const reason = dto.reason.trim();
+        if (reason.length < 3) {
+            throw new BadRequestException(
+                'Rejection reason must contain at least 3 non-whitespace characters',
+            );
+        }
+
+        return this.prisma.$transaction(async (transaction) => {
+            const claim = await this.lockClaimForDecision(
+                transaction,
+                claimId,
+            );
+            this.assertOwnerCanDecide(claim, ownerId);
+
+            const updated = await transaction.claim.updateMany({
+                where: {
+                    id: claimId,
+                    status: 'PENDING',
+                },
+                data: {
+                    status: 'REJECTED',
+                    rejectionReason: reason,
+                },
+            });
+
+            if (updated.count !== 1) {
+                throw new ConflictException(
+                    'Only pending claims can be decided',
+                );
+            }
+
+            return {
+                id: claimId,
+                status: 'REJECTED' as const,
+                rejectionReason: reason,
+            };
+        });
     }
 }

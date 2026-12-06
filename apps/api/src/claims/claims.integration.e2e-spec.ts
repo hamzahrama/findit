@@ -18,14 +18,25 @@ import { PrismaService } from '../prisma/prisma.service.js';
 describe('ClaimsService PostgreSQL integration', () => {
     const ownerId = randomUUID();
     const claimantId = randomUUID();
+    const secondClaimantId = randomUUID();
+    const outsiderId = randomUUID();
     const reportIds = {
         active: randomUUID(),
         closed: randomUUID(),
         deleted: randomUUID(),
         duplicate: randomUUID(),
         concurrentClose: randomUUID(),
+        detail: randomUUID(),
+        decision: randomUUID(),
+        concurrentDecision: randomUUID(),
+        rejected: randomUUID(),
     };
-    const userIds = [ownerId, claimantId];
+    const userIds = [
+        ownerId,
+        claimantId,
+        secondClaimantId,
+        outsiderId,
+    ];
 
     let prisma: PrismaService;
     let claimsService: ClaimsService;
@@ -47,6 +58,16 @@ describe('ClaimsService PostgreSQL integration', () => {
                 eventDate: new Date('2026-12-01T00:00:00.000Z'),
                 status,
                 deletedAt,
+            },
+        });
+    }
+
+    async function createClaim(reportId: string, userId: string) {
+        return prisma.claim.create({
+            data: {
+                reportId,
+                claimantId: userId,
+                description: 'A private mark on the item proves ownership.',
             },
         });
     }
@@ -89,6 +110,18 @@ describe('ClaimsService PostgreSQL integration', () => {
                             email: `claims-claimant-${claimantId}@example.invalid`,
                             passwordHash: 'integration-test-only',
                         },
+                        {
+                            id: secondClaimantId,
+                            name: 'Claims integration second claimant',
+                            email: `claims-claimant-${secondClaimantId}@example.invalid`,
+                            passwordHash: 'integration-test-only',
+                        },
+                        {
+                            id: outsiderId,
+                            name: 'Claims integration outsider',
+                            email: `claims-outsider-${outsiderId}@example.invalid`,
+                            passwordHash: 'integration-test-only',
+                        },
                     ],
                 });
             });
@@ -98,6 +131,10 @@ describe('ClaimsService PostgreSQL integration', () => {
             await createReport(reportIds.deleted, 'ACTIVE', new Date());
             await createReport(reportIds.duplicate);
             await createReport(reportIds.concurrentClose);
+            await createReport(reportIds.detail);
+            await createReport(reportIds.decision);
+            await createReport(reportIds.concurrentDecision);
+            await createReport(reportIds.rejected);
         } catch (error) {
             await cleanupFixtures();
             throw error;
@@ -110,6 +147,11 @@ describe('ClaimsService PostgreSQL integration', () => {
             expect(
                 await prisma.report.count({
                     where: { id: { in: Object.values(reportIds) } },
+                }),
+            ).toBe(0);
+            expect(
+                await prisma.claim.count({
+                    where: { reportId: { in: Object.values(reportIds) } },
                 }),
             ).toBe(0);
             expect(
@@ -188,6 +230,95 @@ describe('ClaimsService PostgreSQL integration', () => {
                 where: { reportId: reportIds.duplicate, claimantId },
             }),
         ).toBe(1);
+    });
+
+    it('allows only the claimant and report owner to read private claim evidence', async () => {
+        const claim = await createClaim(reportIds.detail, claimantId);
+
+        const claimantView = await claimsService.findById(
+            claimantId,
+            claim.id,
+        );
+        const ownerView = await claimsService.findById(ownerId, claim.id);
+
+        expect(claimantView.description).toBe(claim.description);
+        expect(ownerView.description).toBe(claim.description);
+        expect(claimantView).not.toHaveProperty('claimantId');
+        expect(claimantView.claimant).not.toHaveProperty('email');
+        expect(claimantView.report.owner).not.toHaveProperty('phone');
+        await expect(
+            claimsService.findById(outsiderId, claim.id),
+        ).rejects.toThrow(NotFoundException);
+    });
+
+    it('allows only the report owner to approve a pending claim', async () => {
+        const claim = await createClaim(reportIds.decision, claimantId);
+
+        await expect(
+            claimsService.approve(claimantId, claim.id),
+        ).rejects.toThrow(NotFoundException);
+        expect(
+            (await prisma.claim.findUniqueOrThrow({
+                where: { id: claim.id },
+                select: { status: true },
+            })).status,
+        ).toBe('PENDING');
+
+        await expect(
+            claimsService.approve(ownerId, claim.id),
+        ).resolves.toEqual({ id: claim.id, status: 'APPROVED' });
+        await expect(
+            claimsService.approve(ownerId, claim.id),
+        ).rejects.toThrow(ConflictException);
+    });
+
+    it('serializes competing approvals and leaves other claims pending', async () => {
+        const firstClaim = await createClaim(
+            reportIds.concurrentDecision,
+            claimantId,
+        );
+        const secondClaim = await createClaim(
+            reportIds.concurrentDecision,
+            secondClaimantId,
+        );
+
+        const results = await Promise.allSettled([
+            claimsService.approve(ownerId, firstClaim.id),
+            claimsService.approve(ownerId, secondClaim.id),
+        ]);
+
+        expect(
+            results.filter((result) => result.status === 'fulfilled'),
+        ).toHaveLength(1);
+        const rejected = results.find(
+            (result): result is PromiseRejectedResult =>
+                result.status === 'rejected',
+        );
+        expect(rejected?.reason).toBeInstanceOf(ConflictException);
+
+        const claims = await prisma.claim.findMany({
+            where: { reportId: reportIds.concurrentDecision },
+            select: { status: true },
+        });
+        expect(claims.filter((item) => item.status === 'APPROVED')).toHaveLength(1);
+        expect(claims.filter((item) => item.status === 'PENDING')).toHaveLength(1);
+    });
+
+    it('persists the report owner rejection reason for the claimant', async () => {
+        const claim = await createClaim(reportIds.rejected, claimantId);
+
+        await claimsService.reject(ownerId, claim.id, {
+            reason: 'Ownership evidence did not match.',
+        });
+
+        const claimantView = await claimsService.findById(
+            claimantId,
+            claim.id,
+        );
+        expect(claimantView.status).toBe('REJECTED');
+        expect(claimantView.rejectionReason).toBe(
+            'Ownership evidence did not match.',
+        );
     });
 
     it('rejects a claim waiting behind a concurrent report closure', async () => {

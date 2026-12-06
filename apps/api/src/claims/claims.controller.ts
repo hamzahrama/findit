@@ -1,7 +1,9 @@
 import {
     Body,
     Controller,
+    Get,
     Param,
+    Patch,
     ParseUUIDPipe,
     Post,
     Req,
@@ -11,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
+import { RejectClaimDto } from './dto/reject-claim.dto.js';
 import { ClaimsService } from './claims.service.js';
 
 @ApiTags('Claims')
@@ -30,6 +33,38 @@ export class ClaimsController {
         return this.claimsService.create(
             request.user.sub,
             reportId,
+            dto,
+        );
+    }
+
+    @Get(':claimId')
+    @ApiOperation({ summary: 'Get a claim accessible to its claimant or report owner' })
+    findById(
+        @Req() request: AuthenticatedRequest,
+        @Param('claimId', ParseUUIDPipe) claimId: string,
+    ) {
+        return this.claimsService.findById(request.user.sub, claimId);
+    }
+
+    @Patch(':claimId/approve')
+    @ApiOperation({ summary: 'Approve a pending claim as the report owner' })
+    approve(
+        @Req() request: AuthenticatedRequest,
+        @Param('claimId', ParseUUIDPipe) claimId: string,
+    ) {
+        return this.claimsService.approve(request.user.sub, claimId);
+    }
+
+    @Patch(':claimId/reject')
+    @ApiOperation({ summary: 'Reject a pending claim as the report owner' })
+    reject(
+        @Req() request: AuthenticatedRequest,
+        @Param('claimId', ParseUUIDPipe) claimId: string,
+        @Body() dto: RejectClaimDto,
+    ) {
+        return this.claimsService.reject(
+            request.user.sub,
+            claimId,
             dto,
         );
     }
