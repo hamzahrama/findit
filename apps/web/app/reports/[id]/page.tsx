@@ -27,7 +27,6 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
   const [loading, setLoading] = useState(Boolean(reportId));
   const [notFound, setNotFound] = useState(!reportId);
   const [error, setError] = useState('');
-  const [claimNotice, setClaimNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -69,16 +68,8 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
 
   const isOwner = Boolean(user && report && user.id === report.user.id);
 
-  function handleClaimClick() {
-    if (!user) {
-      return;
-    }
-    if (isOwner) {
-      setClaimNotice('Anda tidak dapat mengajukan klaim pada laporan milik sendiri.');
-      return;
-    }
-    setClaimNotice('Fitur pengajuan klaim akan tersedia pada tahap berikutnya.');
-  }
+  const canClaim =
+    report?.type === 'FOUND' && report.status === 'ACTIVE' && !isOwner;
 
   return (
     <main className="min-h-screen bg-gray-50/50">
@@ -210,12 +201,6 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
                 </div>
 
                 <div className="mt-auto pt-8">
-                  {claimNotice && (
-                    <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-                      {claimNotice}
-                    </div>
-                  )}
-
                   {!user ? (
                     <Link
                       href="/login"
@@ -223,14 +208,28 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
                     >
                       Masuk untuk mengajukan klaim
                     </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isOwner}
-                      onClick={handleClaimClick}
+                  ) : isOwner ? (
+                    <button type="button" disabled className="primary-button">
+                      Ini laporan Anda
+                    </button>
+                  ) : report.type !== 'FOUND' ? (
+                    <button type="button" disabled className="primary-button">
+                      Klaim hanya untuk barang ditemukan
+                    </button>
+                  ) : report.status !== 'ACTIVE' ? (
+                    <button type="button" disabled className="primary-button">
+                      Laporan ini tidak aktif
+                    </button>
+                  ) : canClaim ? (
+                    <Link
+                      href={`/reports/${report.id}/claim`}
                       className="primary-button"
                     >
-                      {isOwner ? 'Ini laporan Anda' : 'Ajukan Klaim'}
+                      Ajukan klaim
+                    </Link>
+                  ) : (
+                    <button type="button" disabled className="primary-button">
+                      Klaim tidak tersedia
                     </button>
                   )}
                 </div>

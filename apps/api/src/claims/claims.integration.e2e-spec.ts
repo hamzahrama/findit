@@ -30,6 +30,7 @@ describe('ClaimsService PostgreSQL integration', () => {
         decision: randomUUID(),
         concurrentDecision: randomUUID(),
         rejected: randomUUID(),
+        list: randomUUID(),
     };
     const userIds = [
         ownerId,
@@ -135,6 +136,7 @@ describe('ClaimsService PostgreSQL integration', () => {
             await createReport(reportIds.decision);
             await createReport(reportIds.concurrentDecision);
             await createReport(reportIds.rejected);
+            await createReport(reportIds.list);
         } catch (error) {
             await cleanupFixtures();
             throw error;
@@ -248,6 +250,25 @@ describe('ClaimsService PostgreSQL integration', () => {
         expect(claimantView.report.owner).not.toHaveProperty('phone');
         await expect(
             claimsService.findById(outsiderId, claim.id),
+        ).rejects.toThrow(NotFoundException);
+    });
+
+    it('lists claim summaries only for the report owner', async () => {
+        const claim = await createClaim(reportIds.list, claimantId);
+
+        const result = await claimsService.findForReport(ownerId, reportIds.list);
+
+        expect(result.report.id).toBe(reportIds.list);
+        expect(result.items).toHaveLength(1);
+        expect(result.items[0]).toMatchObject({
+            id: claim.id,
+            status: 'PENDING',
+            claimant: { name: 'Claims integration claimant' },
+        });
+        expect(result.items[0]).not.toHaveProperty('description');
+        expect(result.items[0].claimant).not.toHaveProperty('email');
+        await expect(
+            claimsService.findForReport(outsiderId, reportIds.list),
         ).rejects.toThrow(NotFoundException);
     });
 

@@ -46,6 +46,15 @@ export class ClaimsController {
         return this.claimsService.findById(request.user.sub, claimId);
     }
 
+    @Get('report/:reportId')
+    @ApiOperation({ summary: 'List claims for a report owned by the authenticated user' })
+    findForReport(
+        @Req() request: AuthenticatedRequest,
+        @Param('reportId', ParseUUIDPipe) reportId: string,
+    ) {
+        return this.claimsService.findForReport(request.user.sub, reportId);
+    }
+
     @Patch(':claimId/approve')
     @ApiOperation({ summary: 'Approve a pending claim as the report owner' })
     approve(

@@ -239,6 +239,37 @@ export class ClaimsService {
         };
     }
 
+    async findForReport(ownerId: string, reportId: string) {
+        const report = await this.prisma.report.findFirst({
+            where: { id: reportId, userId: ownerId },
+            select: {
+                id: true,
+                title: true,
+                type: true,
+                status: true,
+            },
+        });
+
+        if (!report) {
+            throw new NotFoundException('Report not found');
+        }
+
+        const items = await this.prisma.claim.findMany({
+            where: { reportId },
+            orderBy: { createdAt: 'desc' },
+            select: {
+                id: true,
+                status: true,
+                createdAt: true,
+                claimant: {
+                    select: { name: true },
+                },
+            },
+        });
+
+        return { report, items };
+    }
+
     async approve(ownerId: string, claimId: string) {
         return this.prisma.$transaction(async (transaction) => {
             const claim = await this.lockClaimForDecision(

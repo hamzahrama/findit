@@ -283,6 +283,14 @@ export default function MyReportsPage() {
                         >
                           Edit
                         </Link>
+                        {report.type === 'FOUND' && (
+                          <Link
+                            href={`/reports/my/${report.id}/claims`}
+                            className="secondary-button min-h-9 px-3 text-xs"
+                          >
+                            Lihat klaim
+                          </Link>
+                        )}
                         {report.status === 'ACTIVE' && (
                           <button
                             type="button"

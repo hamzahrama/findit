@@ -151,6 +151,108 @@ export interface ReportsListResponse {
   };
 }
 
+export type ClaimStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export interface ClaimListItem {
+  id: string;
+  status: ClaimStatus;
+  createdAt: string;
+  claimant: { name: string };
+}
+
+export interface ClaimsForReportResponse {
+  report: {
+    id: string;
+    title: string;
+    type: ReportType;
+    status: ReportStatus;
+  };
+  items: ClaimListItem[];
+}
+
+export interface ClaimDetail {
+  id: string;
+  status: ClaimStatus;
+  description: string;
+  rejectionReason: string | null;
+  verificationQuestion: string;
+  createdAt: string;
+  updatedAt: string;
+  claimant: { name: string };
+  report: {
+    id: string;
+    title: string;
+    type: ReportType;
+    status: ReportStatus;
+    owner: { name: string };
+  };
+}
+
+export interface ClaimDecisionResponse {
+  id: string;
+  status: 'APPROVED' | 'REJECTED';
+  rejectionReason?: string;
+}
+
+export interface CreatedClaimResponse {
+  id: string;
+}
+
+export async function createClaim(
+  reportId: string,
+  description: string,
+): Promise<CreatedClaimResponse> {
+  return apiRequest<CreatedClaimResponse>(
+    `/claims/${encodeURIComponent(reportId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ description }),
+    },
+  );
+}
+
+export async function fetchClaimsForReport(
+  reportId: string,
+  signal?: AbortSignal,
+): Promise<ClaimsForReportResponse> {
+  return apiRequest<ClaimsForReportResponse>(
+    `/claims/report/${encodeURIComponent(reportId)}`,
+    { signal },
+  );
+}
+
+export async function fetchClaimById(
+  claimId: string,
+  signal?: AbortSignal,
+): Promise<ClaimDetail> {
+  return apiRequest<ClaimDetail>(
+    `/claims/${encodeURIComponent(claimId)}`,
+    { signal },
+  );
+}
+
+export async function approveClaim(
+  claimId: string,
+): Promise<ClaimDecisionResponse> {
+  return apiRequest<ClaimDecisionResponse>(
+    `/claims/${encodeURIComponent(claimId)}/approve`,
+    { method: 'PATCH' },
+  );
+}
+
+export async function rejectClaim(
+  claimId: string,
+  reason: string,
+): Promise<ClaimDecisionResponse> {
+  return apiRequest<ClaimDecisionResponse>(
+    `/claims/${encodeURIComponent(claimId)}/reject`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    },
+  );
+}
+
 export interface ListReportsParams {
   q?: string;
   type?: ReportType | '';

@@ -16,12 +16,26 @@ describe('ClaimsService ownership verification', () => {
     const updatedAt = new Date('2026-12-02T10:00:00.000Z');
 
     let claimsService: ClaimsService;
+    let mockReportFindFirst: ReturnType<typeof vi.fn>;
+    let mockClaimsFindMany: ReturnType<typeof vi.fn>;
     let mockDetailFindUnique: ReturnType<typeof vi.fn>;
     let mockDecisionQuery: ReturnType<typeof vi.fn>;
     let mockApprovedFindFirst: ReturnType<typeof vi.fn>;
     let mockUpdateMany: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
+        mockReportFindFirst = vi.fn().mockResolvedValue({
+            id: reportId,
+            title: 'Found item',
+            type: 'FOUND',
+            status: 'ACTIVE',
+        });
+        mockClaimsFindMany = vi.fn().mockResolvedValue([{
+            id: claimId,
+            status: 'PENDING',
+            createdAt,
+            claimant: { name: 'Claimant' },
+        }]);
         mockDetailFindUnique = vi.fn().mockResolvedValue({
             id: claimId,
             reportId,
@@ -71,7 +85,11 @@ describe('ClaimsService ownership verification', () => {
         );
 
         claimsService = new ClaimsService({
-            claim: { findUnique: mockDetailFindUnique },
+            report: { findFirst: mockReportFindFirst },
+            claim: {
+                findMany: mockClaimsFindMany,
+                findUnique: mockDetailFindUnique,
+            },
             $transaction: mockTransaction,
         } as unknown as PrismaService);
     });
@@ -97,6 +115,47 @@ describe('ClaimsService ownership verification', () => {
         await expect(
             claimsService.findById(outsiderId, claimId),
         ).rejects.toThrow(NotFoundException);
+    });
+
+    it('lists only safe claim summaries for the report owner', async () => {
+        const result = await claimsService.findForReport(ownerId, reportId);
+
+        expect(mockReportFindFirst).toHaveBeenCalledWith({
+            where: { id: reportId, userId: ownerId },
+            select: {
+                id: true,
+                title: true,
+                type: true,
+                status: true,
+            },
+        });
+        expect(mockClaimsFindMany).toHaveBeenCalledWith({
+            where: { reportId },
+            orderBy: { createdAt: 'desc' },
+            select: {
+                id: true,
+                status: true,
+                createdAt: true,
+                claimant: { select: { name: true } },
+            },
+        });
+        expect(result.items[0]).toEqual({
+            id: claimId,
+            status: 'PENDING',
+            createdAt,
+            claimant: { name: 'Claimant' },
+        });
+        expect(result.items[0]).not.toHaveProperty('description');
+        expect(result.items[0].claimant).not.toHaveProperty('email');
+    });
+
+    it('does not list claims for a report the user does not own', async () => {
+        mockReportFindFirst.mockResolvedValue(null);
+
+        await expect(
+            claimsService.findForReport(outsiderId, reportId),
+        ).rejects.toThrow(NotFoundException);
+        expect(mockClaimsFindMany).not.toHaveBeenCalled();
     });
 
     it('returns not found when the claim ID does not exist', async () => {
