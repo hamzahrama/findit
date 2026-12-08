@@ -371,20 +371,20 @@ Acceptance Criteria:
 Deliverable: Claim UI terhubung ke backend.
 Day 18 — Messaging System
 Tugas:
-- [ ] Membuat MessagesModule.
-- [ ] Membuat tabel pesan jika belum tersedia.
-- [ ] Membuat endpoint daftar pesan.
-- [ ] Membuat endpoint kirim pesan.
-- [ ] Memvalidasi anggota klaim.
-- [ ] Membuat tampilan conversation.
-- [ ] Membuat komponen message bubble.
-- [ ] Membuat input pesan.
-- [ ] Menyimpan pesan ke database.
+- [x] Membuat MessagesModule.
+- [x] Membuat tabel pesan jika belum tersedia.
+- [x] Membuat endpoint daftar pesan.
+- [x] Membuat endpoint kirim pesan.
+- [x] Memvalidasi anggota klaim.
+- [x] Membuat tampilan conversation.
+- [x] Membuat komponen message bubble.
+- [x] Membuat input pesan.
+- [x] Menyimpan pesan ke database.
 Acceptance Criteria:
-- [ ] Pesan tersimpan.
-- [ ] Pesan dapat dibuka kembali.
-- [ ] Hanya anggota klaim yang dapat membaca dan mengirim pesan.
-- [ ] Pesan kosong ditolak.
+- [x] Pesan tersimpan.
+- [x] Pesan dapat dibuka kembali.
+- [x] Hanya anggota klaim yang dapat membaca dan mengirim pesan.
+- [x] Pesan kosong ditolak.
 Deliverable: Messaging dasar berfungsi.
 Day 19 — Realtime Messaging
 Tugas:

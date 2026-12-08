@@ -285,6 +285,13 @@ function ClaimDetailContent({ claimId }: { claimId: string }) {
             </div>
 
             <div className="space-y-5 rounded-2xl border border-gray-200 bg-white p-5 md:p-7">
+              <Link
+                href={`/claims/${claim.id}/messages`}
+                className="secondary-button w-full sm:w-auto"
+              >
+                Buka percakapan
+              </Link>
+
               <section>
                 <h2 className="text-sm font-semibold text-gray-700">
                   Bukti kepemilikan

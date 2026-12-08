@@ -198,6 +198,36 @@ export interface CreatedClaimResponse {
   id: string;
 }
 
+export interface ClaimMessage {
+  id: string;
+  content: string;
+  createdAt: string;
+  sender: { id: string; name: string };
+}
+
+export async function fetchClaimMessages(
+  claimId: string,
+  signal?: AbortSignal,
+): Promise<ClaimMessage[]> {
+  return apiRequest<ClaimMessage[]>(
+    `/claims/${encodeURIComponent(claimId)}/messages`,
+    { signal },
+  );
+}
+
+export async function sendClaimMessage(
+  claimId: string,
+  content: string,
+): Promise<ClaimMessage> {
+  return apiRequest<ClaimMessage>(
+    `/claims/${encodeURIComponent(claimId)}/messages`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    },
+  );
+}
+
 export async function createClaim(
   reportId: string,
   description: string,
