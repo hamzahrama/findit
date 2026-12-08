@@ -1,0 +1,604 @@
+project bulan desember:
+framwork :
+frontend nextjs
+backend nestjs
+hanya memeiliki satu repo
+RINGKASAN BACKLOG:
+Sprint 1 — Foundation (Day 1–7)
+- [x] Monorepo dan inisialisasi aplikasi
+- [x] Konfigurasi development environment
+- [x] PostgreSQL dan Prisma
+- [x] Database schema
+- [x] NestJS backend foundation
+- [x] Authentication backend
+- [x] Authentication frontend
+
+Sprint 2 — Core Features (Day 8–14)
+- [x] Reports API
+- [x] Create Report UI
+- [x] Image upload
+- [x] Explore listing
+- [x] Report detail
+- [x] Search dan multi-filter
+- [x] My Reports dan CRUD
+
+Sprint 3 — Interaction (Day 15–21)
+- [x] Claim API
+- [x] Ownership verification
+- [ ] Claim UI
+- [ ] Messaging
+- [ ] Realtime messaging
+- [ ] Notifications
+- [ ] Handover dan status management
+
+Sprint 4 — Polish & Release (Day 22–28)
+- [ ] User dashboard
+- [ ] Admin dashboard
+- [ ] Audit log
+- [ ] Matching system
+- [ ] Security testing
+- [ ] UI/UX responsive polish
+- [ ] Deployment preparation
+
+Final Buffer (Day 29–30)
+- [ ] End-to-end testing dan bug fixing
+- [ ] Final release dan dokumentasi
+
+Sprint 1 — Foundation
+Day 1–7
+7 hari · 1 tujuan
+
+Sprint Goal: Membangun fondasi teknis FindIt dengan Next.js, NestJS, PostgreSQL, Prisma, dan sistem autentikasi.
+
+Hasil akhir: Frontend dan backend berjalan, database terhubung, dan pengguna dapat melakukan registrasi serta login.
+Day 1 — Project Initialization
+Prioritas tinggi
+Tugas:
+- [x] Membuat repository GitHub bernama findit.
+- [x] Menyiapkan pnpm.
+- [x] Membuat struktur folder monorepo.
+- [x] Membuat pnpm-workspace.yaml.
+- [x] Membuat root package.json.
+- [x] Membuat aplikasi Next.js di apps/web.
+- [x] Membuat aplikasi NestJS di apps/api.
+- [x] Memastikan kedua aplikasi dapat dijalankan.
+Acceptance Criteria:
+- [x] Repository berhasil dibuat.
+- [x] Next.js berjalan di localhost:3000.
+- [x] NestJS berjalan di localhost:3001.
+- [x] Kedua aplikasi berada dalam satu repository.
+Deliverable: Monorepo FindIt berhasil dijalankan.
+Day 2 — Project Configuration
+Tugas:
+- [x] Mengatur TypeScript untuk kedua aplikasi.
+- [x] Mengatur ESLint dan formatter.
+- [x] Mengatur environment variables.
+- [x] Membuat .env.example.
+- [x] Mengatur .gitignore.
+- [x] Membuat script development di root.
+- [x] Membuat dokumentasi README awal.
+- [x] Membuat folder docs.
+Acceptance Criteria:
+- [x] Konfigurasi frontend dan backend terpisah.
+- [x] Secret tidak masuk ke Git.
+- [x] Perintah pnpm dev menjalankan kedua aplikasi.
+- [x] Tidak ada error konfigurasi.
+Deliverable: Development environment siap digunakan.
+Day 3 — Database & Prisma Setup
+Tugas:
+- [x] Menyiapkan PostgreSQL.
+- [x] Membuat database findit.
+- [x] Menginstal Prisma pada backend.
+- [x] Mengatur DATABASE_URL.
+- [x] Membuat schema.prisma.
+- [x] Membuat model User.
+- [x] Membuat model Report.
+- [x] Menjalankan migration pertama.
+- [x] Membuat PrismaService di NestJS.
+Acceptance Criteria:
+- [x] Prisma berhasil terhubung ke PostgreSQL.
+- [x] Migration berhasil dijalankan.
+- [x] Tabel User dan Report tersedia.
+- [x] NestJS dapat melakukan query database.
+Deliverable: Backend terhubung ke database.
+Day 4 — Database Foundation
+Tugas:
+- [x] Membuat model ReportImage.
+- [x] Membuat model Claim.
+- [x] Membuat model ClaimMessage.
+- [x] Membuat model Handover.
+- [x] Membuat model Notification.
+- [x] Membuat model Match.
+- [x] Membuat model AuditLog.
+- [x] Mengatur seluruh relasi antar tabel.
+- [x] Menambahkan enum status.
+- [x] Menambahkan indeks dan constraint dasar.
+Acceptance Criteria:
+- [x] Seluruh model utama tersedia.
+- [x] Relasi database valid.
+- [x] Prisma migration berhasil.
+- [x] Tidak terdapat relasi yang ambigu.
+Deliverable: Database schema MVP selesai.
+Day 5 — Backend Foundation
+Tugas:
+- [x] Mengatur global API prefix /api/v1.
+- [x] Mengatur CORS.
+- [x] Mengatur global validation pipe.
+- [x] Membuat global exception handling.
+- [x] Mengatur response format standar.
+- [x] Membuat module UsersModule.
+- [x] Membuat UsersController.
+- [x] Membuat UsersService.
+- [x] Mengaktifkan Swagger.
+Acceptance Criteria:
+- [x] API dapat diakses dari frontend.
+- [x] Swagger dapat dibuka.
+- [x] Validasi DTO berjalan.
+- [x] Error API mempunyai format konsisten.
+Deliverable: Backend foundation siap digunakan.
+Day 6 — Authentication Backend
+Tugas:
+- [x] Membuat AuthModule.
+- [x] Membuat endpoint register.
+- [x] Membuat endpoint login.
+- [x] Mengimplementasikan password hashing Argon2.
+- [x] Membuat JWT access token.
+- [x] Membuat refresh token.
+- [x] Membuat JWT Auth Guard.
+- [x] Membuat endpoint /auth/me.
+- [x] Menguji autentikasi melalui Swagger.
+Acceptance Criteria:
+- [x] Registrasi menyimpan user ke database.
+- [x] Password tidak disimpan dalam bentuk asli.
+- [x] Login menghasilkan token.
+- [x] Endpoint terlindungi menolak user tanpa autentikasi.
+Deliverable: Authentication backend berfungsi.
+Day 7 — Authentication Frontend
+Tugas:
+- [x] Membuat halaman login.
+- [x] Membuat halaman register.
+- [x] Membuat komponen input.
+- [x] Membuat komponen button.
+- [x] Menghubungkan form dengan API.
+- [x] Mengimplementasikan pengelolaan session.
+- [x] Mengimplementasikan logout.
+- [x] Membuat protected route/layout.
+- [x] Menguji login dan register dari browser.
+Acceptance Criteria:
+- [x] User dapat mendaftar dari frontend.
+- [x] User dapat login.
+- [x] User dapat logout.
+- [x] Halaman privat tidak dapat diakses tanpa session.
+- [x] Session dapat dipulihkan dengan mekanisme refresh token.
+Deliverable: Authentication end-to-end selesai.
+Sprint 1 Definition of Done
+
+Next.js dan NestJS berjalan dalam satu repository, database telah terhubung, dan authentication dapat digunakan dari browser sampai backend.
+
+
+Sprint 2 — Core Features
+Day 8–14
+7 hari
+
+Sprint Goal: Membangun seluruh fungsi dasar Lost & Found.
+
+Hasil akhir: Pengguna dapat membuat laporan barang hilang/ditemukan, mengunggah foto, melihat laporan, mencari, memfilter, dan mengelola laporan sendiri.
+Day 8 — Reports Backend
+Tugas:
+- [x] Membuat ReportsModule.
+- [x] Membuat ReportsController.
+- [x] Membuat ReportsService.
+- [x] Membuat DTO CreateReportDto.
+- [x] Membuat DTO UpdateReportDto.
+- [x] Membuat endpoint POST /reports.
+- [x] Membuat endpoint GET /reports.
+- [x] Membuat endpoint GET /reports/:id.
+- [x] Menambahkan validasi laporan.
+- [x] Membatasi pembuatan laporan untuk user login.
+Acceptance Criteria:
+- [x] Laporan dapat disimpan ke PostgreSQL.
+- [x] Laporan memiliki pemilik.
+- [x] Laporan memiliki jenis LOST atau FOUND.
+- [x] Validasi input berjalan.
+Deliverable: Reports API dasar berfungsi.
+Day 9 — Reports Frontend
+Tugas:
+- [x] Membuat halaman Create Report.
+- [x] Membuat pilihan LOST dan FOUND.
+- [x] Membuat input judul.
+- [x] Membuat pilihan kategori.
+- [x] Membuat input deskripsi.
+- [x] Membuat input lokasi.
+- [x] Membuat input tanggal kejadian.
+- [x] Menghubungkan form ke backend.
+- [x] Membuat loading dan error state.
+- [x] Membuat success feedback.
+Acceptance Criteria:
+- [x] Form dapat mengirim data ke backend.
+- [x] Data tersimpan di database.
+- [x] Form dapat menampilkan validasi error.
+- [x] Form tidak mengirim data kosong.
+Deliverable: Pembuatan laporan berfungsi.
+Day 10 — Image Upload
+Tugas:
+- [x] Menyiapkan Supabase Storage.
+- [x] Membuat bucket foto laporan.
+- [x] Membuat endpoint signed upload URL.
+- [x] Mengimplementasikan upload gambar.
+- [x] Membatasi ukuran file.
+- [x] Membatasi MIME type.
+- [ ] Membuat preview gambar di frontend.
+- [x] Menyimpan storage path ke database.
+- [x] Membuat penanganan upload gagal.
+Acceptance Criteria:
+- [x] Foto benar-benar tersimpan di Storage.
+- [x] Foto dapat ditampilkan kembali.
+- [x] Foto mempunyai relasi dengan laporan.
+- [x] Upload gagal tidak membuat laporan palsu.
+Deliverable: Image upload berfungsi.
+Day 11 — Explore & Report Listing
+Tugas:
+- [x] Membuat halaman Explore.
+- [x] Membuat komponen Report Card.
+- [x] Membuat tampilan grid laporan.
+- [x] Mengambil data dari Reports API.
+- [x] Menampilkan gambar laporan.
+- [x] Menampilkan kategori dan lokasi.
+- [x] Menampilkan badge LOST/FOUND.
+- [x] Membuat loading skeleton.
+- [x] Membuat empty state.
+- [x] Membuat pagination.
+Acceptance Criteria:
+- [x] Katalog menampilkan data database.
+- [x] Card menampilkan informasi yang benar.
+- [x] Pagination berfungsi.
+- [x] Tidak ada data laporan dummy pada katalog produksi.
+Deliverable: Halaman Explore berfungsi.
+Day 12 — Report Detail
+Tugas:
+- [x] Membuat halaman detail laporan.
+- [x] Mengambil detail berdasarkan ID.
+- [x] Menampilkan galeri foto.
+- [x] Menampilkan informasi laporan.
+- [x] Menampilkan informasi pelapor yang aman untuk publik.
+- [x] Membuat tombol kembali.
+- [x] Membuat tombol klaim dengan pengecekan awal.
+- [x] Membuat halaman not found.
+- [x] Membuat tampilan responsif.
+Acceptance Criteria:
+- [x] URL detail menggunakan ID laporan.
+- [x] Detail berasal dari database.
+- [x] ID tidak valid menghasilkan 404.
+- [x] Informasi rahasia tidak bocor.
+Deliverable: Report Detail selesai.
+Day 13 — Search & Multi-filter
+Tugas:
+- [x] Membuat search bar.
+- [x] Membuat pencarian judul.
+- [x] Membuat pencarian deskripsi.
+- [x] Membuat filter jenis laporan.
+- [x] Membuat filter kategori.
+- [ ] Membuat filter lokasi.
+- [ ] Membuat filter tanggal.
+- [ ] Membuat filter status.
+- [x] Mengimplementasikan debounce.
+- [x] Membuat tombol reset filter.
+Acceptance Criteria:
+- [x] Search bekerja dengan database.
+- [x] Filter dapat dikombinasikan.
+- [x] Reset mengembalikan seluruh hasil.
+- [ ] Parameter pencarian dapat disimpan di URL.
+Deliverable: Search dan filter berfungsi.
+Day 14 — Report Management
+Tugas:
+- [x] Membuat halaman My Reports.
+- [x] Membuat endpoint edit laporan.
+- [x] Membuat endpoint hapus laporan.
+- [x] Membuat endpoint tutup laporan.
+- [x] Mengatur otorisasi pemilik.
+- [x] Membuat UI edit laporan.
+- [x] Membuat konfirmasi hapus.
+- [x] Membuat konfirmasi tutup.
+- [x] Menguji akses antar pengguna.
+Acceptance Criteria:
+- [x] User dapat mengelola laporannya sendiri.
+- [x] User tidak dapat mengubah laporan orang lain.
+- [x] Laporan tertutup tidak muncul sebagai laporan aktif.
+- [x] Perubahan tersimpan di database.
+Sprint 2 Definition of Done
+
+Pengguna dapat membuat laporan LOST dan FOUND, mengunggah foto, melihat katalog, membuka detail, mencari, memfilter, dan mengelola laporannya sendiri.
+
+
+Sprint 3 — Interaction
+Day 15–21
+7 hari
+
+Sprint Goal: Menghubungkan pelapor, penemu, dan pengklaim melalui sistem klaim, percakapan, notifikasi, dan pengembalian barang.
+
+Hasil akhir: Proses dari pengajuan klaim hingga barang dikembalikan dapat dilakukan secara nyata.
+Day 15 — Claim Backend
+Tugas:
+- [x] Membuat ClaimsModule.
+- [x] Membuat ClaimsController.
+- [x] Membuat ClaimsService.
+- [x] Membuat DTO pengajuan klaim.
+- [x] Membuat endpoint pengajuan klaim.
+- [x] Memvalidasi jenis laporan.
+- [x] Memvalidasi pemilik laporan.
+- [x] Mencegah klaim ganda.
+- [x] Memvalidasi status laporan.
+- [x] Menyimpan klaim ke database.
+Acceptance Criteria:
+- [x] Klaim tersimpan ke database.
+- [x] Klaim sendiri ditolak.
+- [x] Klaim ganda ditolak.
+- [x] Klaim untuk barang selesai ditolak.
+Deliverable: Claim creation API selesai.
+Day 16 — Ownership Verification
+Tugas:
+- [x] Membuat struktur pertanyaan verifikasi.
+- [x] Membuat penyimpanan jawaban privat.
+- [x] Membuat endpoint melihat detail klaim.
+- [x] Membuat endpoint approve.
+- [x] Membuat endpoint reject.
+- [x] Membuat alasan penolakan.
+- [x] Mengatur hak akses penemu.
+- [x] Mengatur perubahan status secara transaksional.
+- [x] Menguji beberapa kondisi klaim.
+Acceptance Criteria:
+- [x] Penemu dapat melihat bukti klaim.
+- [x] Pengguna lain tidak dapat melihat jawaban rahasia.
+- [x] Hanya pihak berwenang yang dapat menyetujui klaim.
+- [x] Status berubah sesuai keputusan.
+Deliverable: Sistem verifikasi klaim berfungsi.
+Day 17 — Claim Frontend
+Tugas:
+- [x] Membuat halaman pengajuan klaim.
+- [x] Membuat formulir bukti kepemilikan.
+- [x] Membuat halaman daftar klaim.
+- [x] Membuat halaman detail klaim.
+- [x] Membuat tampilan status PENDING.
+- [x] Membuat tombol approve.
+- [x] Membuat tombol reject.
+- [x] Membuat form alasan penolakan.
+- [x] Menghubungkan seluruh UI ke API.
+Acceptance Criteria:
+- [x] Pengguna dapat mengajukan klaim.
+- [x] Penemu dapat memeriksa klaim.
+- [x] Status ditampilkan berdasarkan database.
+- [x] Pengguna tidak dapat melakukan aksi di luar haknya.
+Deliverable: Claim UI terhubung ke backend.
+Day 18 — Messaging System
+Tugas:
+- [ ] Membuat MessagesModule.
+- [ ] Membuat tabel pesan jika belum tersedia.
+- [ ] Membuat endpoint daftar pesan.
+- [ ] Membuat endpoint kirim pesan.
+- [ ] Memvalidasi anggota klaim.
+- [ ] Membuat tampilan conversation.
+- [ ] Membuat komponen message bubble.
+- [ ] Membuat input pesan.
+- [ ] Menyimpan pesan ke database.
+Acceptance Criteria:
+- [ ] Pesan tersimpan.
+- [ ] Pesan dapat dibuka kembali.
+- [ ] Hanya anggota klaim yang dapat membaca dan mengirim pesan.
+- [ ] Pesan kosong ditolak.
+Deliverable: Messaging dasar berfungsi.
+Day 19 — Realtime Messaging
+Tugas:
+- [ ] Membuat WebSocket Gateway NestJS.
+- [ ] Mengintegrasikan autentikasi WebSocket.
+- [ ] Membuat mekanisme join room klaim.
+- [ ] Membuat event message:new.
+- [ ] Membuat event pengiriman pesan.
+- [ ] Menghubungkan Next.js ke WebSocket.
+- [ ] Mengimplementasikan reconnect.
+- [ ] Menambahkan fallback pengambilan pesan melalui REST.
+- [ ] Menguji dua akun berbeda.
+Acceptance Criteria:
+- [ ] Pesan baru muncul pada penerima tanpa refresh.
+- [ ] Room hanya dapat diakses anggota klaim.
+- [ ] Pesan tetap tersimpan walaupun koneksi terputus.
+- [ ] Reconnect tidak membuat pesan ganda.
+Deliverable: Realtime messaging selesai.
+Day 20 — Notification System
+Tugas:
+- [ ] Membuat NotificationsModule.
+- [ ] Membuat endpoint daftar notifikasi.
+- [ ] Membuat endpoint tandai dibaca.
+- [ ] Membuat endpoint tandai semua dibaca.
+- [ ] Membuat notifikasi klaim baru.
+- [ ] Membuat notifikasi klaim disetujui.
+- [ ] Membuat notifikasi klaim ditolak.
+- [ ] Membuat notifikasi pesan baru.
+- [ ] Membuat notification badge di navbar.
+- [ ] Menghubungkan notifikasi realtime.
+Acceptance Criteria:
+- [ ] Notifikasi tersimpan ke database.
+- [ ] Notifikasi masuk ke user yang benar.
+- [ ] Badge jumlah notifikasi belum dibaca sesuai data.
+- [ ] Status read/unread berfungsi.
+Deliverable: Notification Center berfungsi.
+Day 21 — Handover & Status Management
+Tugas:
+- [ ] Membuat HandoversModule.
+- [ ] Membuat proses serah terima.
+- [ ] Membuat endpoint konfirmasi penemu.
+- [ ] Membuat endpoint konfirmasi pengklaim.
+- [ ] Memvalidasi kedua pihak.
+- [ ] Membuat status handover.
+- [ ] Mengimplementasikan transaksi database.
+- [ ] Mengubah laporan menjadi RESOLVED setelah kedua konfirmasi.
+- [ ] Membuat notifikasi penyelesaian.
+- [ ] Menguji keseluruhan proses.
+Acceptance Criteria:
+- [ ] Penemu dapat mengonfirmasi serah terima.
+- [ ] Pengklaim dapat mengonfirmasi penerimaan.
+- [ ] Satu konfirmasi tidak langsung menyelesaikan laporan.
+- [ ] Dua konfirmasi menyelesaikan laporan.
+- [ ] Status dan notifikasi tersinkronisasi.
+Sprint 3 Definition of Done
+
+Dua pengguna dapat melakukan pengajuan klaim, verifikasi kepemilikan, komunikasi, menerima notifikasi, dan menyelesaikan pengembalian barang.
+
+
+Sprint 4 — Polish & Release
+Day 22–28
+7 hari
+
+Sprint Goal: Menyempurnakan pengalaman pengguna, membuat admin dashboard, memperkuat keamanan, dan mempersiapkan deployment.
+
+Hasil akhir: FindIt menjadi aplikasi yang layak digunakan oleh pengguna sungguhan.
+Day 22 — User Dashboard
+Tugas:
+- [ ] Membuat halaman dashboard pengguna.
+- [ ] Menampilkan total laporan.
+- [ ] Menampilkan laporan aktif.
+- [ ] Menampilkan klaim pengguna.
+- [ ] Menampilkan barang yang berhasil dikembalikan.
+- [ ] Menampilkan aktivitas terbaru.
+- [ ] Menghubungkan data ke API.
+- [ ] Membuat loading dan empty state.
+Acceptance Criteria:
+- [ ] Statistik berdasarkan akun aktif.
+- [ ] Data tidak menggunakan angka dummy.
+- [ ] Dashboard responsif.
+Deliverable: User dashboard selesai.
+Day 23 — Admin Dashboard
+Tugas:
+- [ ] Membuat role ADMIN.
+- [ ] Membuat Admin Guard.
+- [ ] Membuat halaman admin.
+- [ ] Membuat daftar laporan.
+- [ ] Membuat daftar laporan yang perlu dimoderasi.
+- [ ] Membuat halaman detail moderasi.
+- [ ] Membuat aksi approve/reject laporan.
+- [ ] Membuat alasan moderasi.
+- [ ] Membatasi akses halaman admin.
+Acceptance Criteria:
+- [ ] Hanya admin yang dapat membuka dashboard.
+- [ ] Admin dapat memoderasi laporan.
+- [ ] Aksi moderasi tersimpan.
+- [ ] User biasa tidak dapat mengakses endpoint admin.
+Deliverable: Admin moderation berfungsi.
+Day 24 — Audit Log & Data Integrity
+Tugas:
+- [ ] Membuat sistem audit log.
+- [ ] Mencatat perubahan status laporan.
+- [ ] Mencatat keputusan klaim.
+- [ ] Mencatat aksi admin.
+- [ ] Membuat endpoint audit log admin.
+- [ ] Memastikan operasi penting menggunakan transaksi.
+- [ ] Memeriksa foreign key dan constraint.
+- [ ] Menguji kondisi konflik perubahan data.
+Acceptance Criteria:
+- [ ] Aksi sensitif memiliki riwayat.
+- [ ] Riwayat tidak dapat diedit pengguna biasa.
+- [ ] Perubahan status dapat ditelusuri.
+Deliverable: Audit log dan integritas data selesai.
+Day 25 — Matching System
+Tugas:
+- [ ] Membuat MatchesModule.
+- [ ] Membuat algoritma scoring sederhana.
+- [ ] Membandingkan kategori.
+- [ ] Membandingkan kata kunci.
+- [ ] Membandingkan tanggal.
+- [ ] Membandingkan lokasi berdasarkan area.
+- [ ] Menyimpan hasil pencocokan.
+- [ ] Membuat endpoint daftar kandidat cocok.
+- [ ] Membuat UI rekomendasi laporan cocok.
+- [ ] Menguji laporan yang cocok dan tidak cocok.
+Acceptance Criteria:
+- [ ] Matching menghasilkan skor berdasarkan kriteria nyata.
+- [ ] LOST hanya dicocokkan dengan FOUND.
+- [ ] Laporan tidak aktif diabaikan.
+- [ ] Matching tidak otomatis menyetujui klaim.
+Deliverable: Smart matching sederhana selesai.
+Day 26 — Security Testing
+Tugas:
+- [ ] Menguji autentikasi.
+- [ ] Menguji JWT expiration.
+- [ ] Menguji refresh token rotation.
+- [ ] Menguji otorisasi pemilik laporan.
+- [ ] Menguji otorisasi klaim.
+- [ ] Menguji akses admin.
+- [ ] Menguji akses pesan.
+- [ ] Menguji validasi upload.
+- [ ] Menguji rate limiting.
+- [ ] Memastikan secret tidak terekspos.
+Acceptance Criteria:
+- [ ] User tidak bisa mengakses data privat orang lain.
+- [ ] Endpoint sensitif terlindungi.
+- [ ] File berbahaya ditolak.
+- [ ] Tidak ada secret dalam repository.
+Deliverable: Security testing MVP selesai.
+Day 27 — UI/UX Polish & Responsive
+Tugas:
+- [ ] Memeriksa seluruh halaman desktop.
+- [ ] Memeriksa seluruh halaman mobile.
+- [ ] Menyeragamkan warna dan typography.
+- [ ] Memperbaiki spacing.
+- [ ] Memperbaiki card dan form.
+- [ ] Memeriksa navbar dan sidebar.
+- [ ] Memperbaiki loading state.
+- [ ] Memperbaiki error state.
+- [ ] Memperbaiki empty state.
+- [ ] Menguji aksesibilitas dasar.
+Acceptance Criteria:
+- [ ] Semua halaman utama responsif.
+- [ ] Tampilan konsisten.
+- [ ] Tombol dan input mudah digunakan.
+- [ ] Tidak ada layout yang rusak.
+Deliverable: Tampilan FindIt siap release candidate.
+Day 28 — Deployment Preparation
+Tugas:
+- [ ] Menyiapkan hosting Next.js.
+- [ ] Menyiapkan hosting NestJS.
+- [ ] Menyiapkan PostgreSQL production.
+- [ ] Menyiapkan Storage production.
+- [ ] Mengatur production environment variables.
+- [ ] Menjalankan Prisma migrations.
+- [ ] Mengatur CORS production.
+- [ ] Mengatur domain API.
+- [ ] Mengatur koneksi frontend ke backend production.
+- [ ] Menjalankan build production.
+Acceptance Criteria:
+- [ ] Build frontend berhasil.
+- [ ] Build backend berhasil.
+- [ ] Database production terhubung.
+- [ ] API dapat diakses.
+- [ ] Frontend dapat berkomunikasi dengan API.
+Deliverable: FindIt siap masuk tahap release.
+
+Final Buffer — Day 29–30
+Day 29 — End-to-End Testing & Bug Fixing
+Tugas:
+- [ ] Menguji registrasi dan login.
+- [ ] Menguji laporan barang hilang.
+- [ ] Menguji laporan barang ditemukan.
+- [ ] Menguji pencarian dan filter.
+- [ ] Menguji upload foto.
+- [ ] Menguji pengajuan klaim.
+- [ ] Menguji approve dan reject.
+- [ ] Menguji percakapan realtime.
+- [ ] Menguji notifikasi.
+- [ ] Menguji konfirmasi serah terima.
+- [ ] Menguji dashboard admin.
+- [ ] Memperbaiki bug kritis.
+Deliverable: Seluruh alur utama lolos pengujian.
+Day 30 — Final Release
+Tugas:
+- [ ] Melakukan final build.
+- [ ] Memeriksa konfigurasi production.
+- [ ] Memastikan database backup tersedia.
+- [ ] Membuat akun admin awal secara aman.
+- [ ] Memeriksa seluruh halaman publik.
+- [ ] Memeriksa seluruh halaman privat.
+- [ ] Memperbarui README.
+- [ ] Menambahkan dokumentasi cara instalasi.
+- [ ] Menambahkan dokumentasi API.
+- [ ] Membuat release tag Git.
+- [ ] Mempublikasikan FindIt.
+Deliverable: FindIt MVP resmi dirilis.
