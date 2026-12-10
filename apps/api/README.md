@@ -79,4 +79,22 @@ pnpm --filter api build
 
 Tes unit tidak memerlukan PostgreSQL. Tes integrasi PostgreSQL dan tes yang
 membangun `AppModule` memerlukan `DATABASE_URL` lokal serta schema hasil seluruh
-migration.
+migration. E2E secara sengaja tidak memakai `DATABASE_URL` dari `.env`: set
+`TEST_DATABASE_URL` ke database PostgreSQL lokal khusus bernama `findit_test`
+atau `findit_testing` sebelum menjalankan `pnpm --filter api test:e2e`.
+Preflight menolak host selain localhost, URL dengan query/fragment, dan
+database dengan nama lain; URL tersebut ditetapkan sebagai `DATABASE_URL`
+sebelum test mengimpor dotenv.
+Preflight tidak dapat mendeteksi port-forward atau proxy lokal ke database
+remote. Pastikan endpoint localhost benar-benar mengarah ke PostgreSQL test
+lokal dan tidak memakai tunnel.
+
+Terapkan migrations hanya ke database test lokal yang sama sebelum tes:
+
+```bash
+DATABASE_URL="$TEST_DATABASE_URL" pnpm --filter api exec prisma migrate deploy
+```
+
+Jangan gunakan URL produksi atau database yang berisi data pengguna untuk tes.
+E2E tidak menghapus database, tetapi test integrasi membuat dan membersihkan
+fixture miliknya sendiri.

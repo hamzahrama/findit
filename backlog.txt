@@ -556,12 +556,14 @@ Acceptance Criteria:
 - [ ] Tidak ada layout yang rusak.
 Deliverable: Tampilan FindIt siap release candidate.
 Catatan validasi: Web lint, 7 regression tests, dan production build lolos.
-Firefox headless memverifikasi homepage pada lebar 500px dan 1440px serta
-halaman login/register pada 500px; tidak ditemukan horizontal overflow pada
-viewport tersebut. Firefox membatasi lebar aktual minimum ke 500px meski
-diminta 320px. Fokus keyboard pada tombol registrasi menampilkan outline 2px.
-Pemeriksaan semua halaman desktop/mobile belum selesai; acceptance criteria
-responsif dan release candidate tetap pending.
+Playwright meminta seluruh 16 route halaman pada viewport 320, 375, 768,
+dan 1440px; tidak ditemukan horizontal overflow pada state yang berhasil
+dirender. Screenshot homepage ditinjau pada 320px dan 1440px, serta
+login/register pada 320px dan 500px. Fokus keyboard pada tombol registrasi
+menampilkan outline 2px. Halaman privat mengalihkan ke login karena tidak ada
+API/authenticated session, sehingga inspeksi konten terautentikasi, semua
+loading/error/empty state, dan keseluruhan acceptance criteria belum lengkap;
+Day 27 tetap pending.
 Day 28 — Deployment Preparation
 Tugas:
 - [ ] Menyiapkan hosting Next.js.
@@ -602,11 +604,15 @@ Tugas:
 - [ ] Menguji dashboard admin.
 - [ ] Memperbaiki bug kritis.
 Deliverable: Seluruh alur utama lolos pengujian.
-Catatan validasi: 122 tes API dan 7 regression tests web lolos. `api test:e2e`
-belum lolos: tes `AppModule` berhenti karena `DATABASE_URL` tidak dikonfigurasi;
-tes integrasi PostgreSQL mencapai database dengan schema lama yang belum
-memiliki kolom `reports.moderationStatus`. Migration tidak diterapkan dalam
-sesi ini. Karena itu alur end-to-end berbasis database, termasuk pertukaran
+Catatan validasi: 125 tes API dan 7 regression tests web lolos. `api test:e2e`
+belum dijalankan ke database pada validasi terbaru: preflight menolak berjalan
+karena `TEST_DATABASE_URL` lokal khusus belum tersedia. Penyebab test lama
+berbeda per file: test `AppModule` tidak memuat dotenv sehingga
+`DATABASE_URL` tidak tersedia, sedangkan test integrasi mengimpor dotenv
+sendiri dan terhubung ke schema lama yang tidak memiliki
+`reports.moderationStatus`. Preflight sekarang hanya menerima database
+localhost bernama `findit_test` atau `findit_testing`; migration tidak
+diterapkan. Karena itu alur end-to-end berbasis database, termasuk pertukaran
 realtime dua akun, upload, klaim, dan serah terima, belum terbukti; checklist
 alur tetap pending.
 Day 30 — Final Release
