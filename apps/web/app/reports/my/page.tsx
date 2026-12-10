@@ -20,6 +20,12 @@ const STATUS_LABELS: Record<ReportStatus, string> = {
   CLOSED: 'Ditutup',
 };
 
+const MODERATION_LABELS = {
+  PENDING: 'Menunggu tinjauan',
+  APPROVED: 'Disetujui',
+  REJECTED: 'Ditolak',
+} as const;
+
 export default function MyReportsPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
@@ -46,10 +52,7 @@ export default function MyReportsPage() {
     let active = true;
     const controller = new AbortController();
 
-    fetchMyReports(
-      { page, limit: PAGE_LIMIT },
-      controller.signal,
-    )
+    fetchMyReports({ page, limit: PAGE_LIMIT }, controller.signal)
       .then((result) => {
         if (!active) return;
         setReports(result.items);
@@ -59,13 +62,14 @@ export default function MyReportsPage() {
         setLoading(false);
       })
       .catch((err) => {
-        if (!active || (err instanceof DOMException && err.name === 'AbortError')) {
+        if (
+          !active ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
           return;
         }
         setError(
-          err instanceof Error
-            ? err.message
-            : 'Gagal memuat laporan Anda.',
+          err instanceof Error ? err.message : 'Gagal memuat laporan Anda.',
         );
         setLoading(false);
       });
@@ -128,7 +132,9 @@ export default function MyReportsPage() {
     return (
       <main className="min-h-screen bg-gray-50/50">
         <div className="container-main py-16 text-center text-sm text-gray-500">
-          {authLoading ? 'Memeriksa sesi...' : 'Mengalihkan ke halaman masuk...'}
+          {authLoading
+            ? 'Memeriksa sesi...'
+            : 'Mengalihkan ke halaman masuk...'}
         </div>
       </main>
     );
@@ -155,7 +161,8 @@ export default function MyReportsPage() {
               Laporan saya
             </h1>
             <p className="mt-2 text-sm text-gray-600">
-              Kelola laporan yang Anda buat. Laporan ditutup tetap tersimpan di sini.
+              Kelola laporan yang Anda buat. Laporan ditutup tetap tersimpan di
+              sini.
             </p>
           </div>
           <Link href="/reports/new" className="nav-button">
@@ -180,7 +187,9 @@ export default function MyReportsPage() {
           </div>
         ) : error ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
-            <p className="form-error" role="alert">{error}</p>
+            <p className="form-error" role="alert">
+              {error}
+            </p>
             <button
               type="button"
               onClick={() => {
@@ -258,6 +267,19 @@ export default function MyReportsPage() {
                         <span className="text-xs text-gray-500">
                           {report.category}
                         </span>
+                        {report.moderationStatus && (
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              report.moderationStatus === 'PENDING'
+                                ? 'bg-amber-100 text-amber-800'
+                                : report.moderationStatus === 'APPROVED'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {MODERATION_LABELS[report.moderationStatus]}
+                          </span>
+                        )}
                       </div>
 
                       <h2 className="mt-2 truncate text-lg font-semibold text-gray-900">
@@ -269,6 +291,12 @@ export default function MyReportsPage() {
                       <p className="mt-2 text-xs text-gray-500">
                         📍 {report.location}
                       </p>
+                      {report.moderationStatus === 'REJECTED' &&
+                        report.moderationReason && (
+                          <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+                            Alasan penolakan: {report.moderationReason}
+                          </p>
+                        )}
 
                       <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4">
                         <Link

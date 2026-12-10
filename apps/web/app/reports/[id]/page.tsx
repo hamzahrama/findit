@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
-import { ApiError, fetchReportById, type ReportItem } from '@/lib/api';
+import {
+  ApiError,
+  fetchMyReportById,
+  fetchReportById,
+  type ReportItem,
+} from '@/lib/api';
 
 function formatDate(dateString: string): string {
   try {
@@ -46,12 +51,50 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
         setNotFound(false);
         setLoading(false);
       })
-      .catch((err) => {
-        if (!active || (err instanceof DOMException && err.name === 'AbortError')) {
+      .catch(async (err) => {
+        if (
+          !active ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
           return;
         }
-        if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
-          setNotFound(true);
+        if (
+          err instanceof ApiError &&
+          (err.status === 404 || err.status === 400)
+        ) {
+          if (user) {
+            try {
+              const ownedReport = await fetchMyReportById(
+                reportId,
+                controller.signal,
+              );
+              if (!active) return;
+              setReport(ownedReport);
+              setNotFound(false);
+            } catch (ownerError) {
+              if (
+                !active ||
+                (ownerError instanceof DOMException &&
+                  ownerError.name === 'AbortError')
+              ) {
+                return;
+              }
+              if (
+                ownerError instanceof ApiError &&
+                (ownerError.status === 404 || ownerError.status === 400)
+              ) {
+                setNotFound(true);
+              } else {
+                setError(
+                  ownerError instanceof Error
+                    ? ownerError.message
+                    : 'Gagal memuat detail laporan.',
+                );
+              }
+            }
+          } else {
+            setNotFound(true);
+          }
         } else {
           setError(
             err instanceof Error ? err.message : 'Gagal memuat detail laporan.',
@@ -64,12 +107,16 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
       active = false;
       controller.abort();
     };
-  }, [reportId]);
+  }, [reportId, user]);
 
   const isOwner = Boolean(user && report && user.id === report.user.id);
 
   const canClaim =
-    report?.type === 'FOUND' && report.status === 'ACTIVE' && !isOwner;
+    report?.type === 'FOUND' &&
+    report.status === 'ACTIVE' &&
+    report.moderationStatus !== 'PENDING' &&
+    report.moderationStatus !== 'REJECTED' &&
+    !isOwner;
 
   return (
     <main className="min-h-screen bg-gray-50/50">
@@ -121,6 +168,19 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
           </div>
         ) : report ? (
           <div className="rounded-2xl border border-gray-200 bg-white p-6 md:p-8">
+            {isOwner && report.moderationStatus === 'PENDING' && (
+              <p className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                Laporan ini sedang ditinjau dan belum terlihat oleh pengguna
+                lain.
+              </p>
+            )}
+            {isOwner &&
+              report.moderationStatus === 'REJECTED' &&
+              report.moderationReason && (
+                <p className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                  Laporan ini belum disetujui. Alasan: {report.moderationReason}
+                </p>
+              )}
             <div className="grid gap-8 md:grid-cols-2">
               <div>
                 <div className="relative h-80 w-full overflow-hidden rounded-xl bg-gray-100 sm:h-96">

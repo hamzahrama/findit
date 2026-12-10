@@ -40,7 +40,9 @@ function isDateInputValue(value: string | null): value is string {
   }
 
   const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
 }
 
 function isReportStatus(value: string | null): value is ReportStatus {
@@ -77,12 +79,8 @@ export default function HomePage() {
       const status = params.get('status');
       const dateFromParam = params.get('dateFrom');
       const dateToParam = params.get('dateTo');
-      let nextDateFrom = isDateInputValue(dateFromParam)
-        ? dateFromParam
-        : '';
-      let nextDateTo = isDateInputValue(dateToParam)
-        ? dateToParam
-        : '';
+      let nextDateFrom = isDateInputValue(dateFromParam) ? dateFromParam : '';
+      let nextDateTo = isDateInputValue(dateToParam) ? dateToParam : '';
 
       if (nextDateFrom && nextDateTo && nextDateFrom > nextDateTo) {
         nextDateFrom = '';
@@ -164,9 +162,7 @@ export default function HomePage() {
           return;
         }
         setError(
-          err instanceof Error
-            ? err.message
-            : 'Gagal memuat daftar laporan.',
+          err instanceof Error ? err.message : 'Gagal memuat daftar laporan.',
         );
         setLoadingReports(false);
       });
@@ -191,8 +187,10 @@ export default function HomePage() {
     const params = new URLSearchParams();
     if (debouncedQuery.trim()) params.set('q', debouncedQuery.trim());
     if (selectedType) params.set('type', selectedType);
-    if (selectedCategory.trim()) params.set('category', selectedCategory.trim());
-    if (debouncedLocation.trim()) params.set('location', debouncedLocation.trim());
+    if (selectedCategory.trim())
+      params.set('category', selectedCategory.trim());
+    if (debouncedLocation.trim())
+      params.set('location', debouncedLocation.trim());
     if (dateFrom) params.set('dateFrom', dateFrom);
     if (dateTo) params.set('dateTo', dateTo);
     if (selectedStatus) params.set('status', selectedStatus);
@@ -228,13 +226,13 @@ export default function HomePage() {
 
   const hasActiveFilters = Boolean(
     searchInput.trim() ||
-      selectedType ||
-      selectedCategory ||
-      selectedLocation.trim() ||
-      dateFrom ||
-      dateTo ||
-      selectedStatus ||
-      page > 1,
+    selectedType ||
+    selectedCategory ||
+    selectedLocation.trim() ||
+    dateFrom ||
+    dateTo ||
+    selectedStatus ||
+    page > 1,
   );
 
   async function handleLogout() {
@@ -259,10 +257,15 @@ export default function HomePage() {
                   Halo, {user.name}
                 </span>
                 <NotificationBell />
-                <Link
-                  href="/reports/new"
-                  className="nav-button px-3 sm:px-5"
-                >
+                {user.role === 'ADMIN' && (
+                  <Link
+                    href="/admin"
+                    className="secondary-button hidden md:inline-flex"
+                  >
+                    Admin
+                  </Link>
+                )}
+                <Link href="/reports/new" className="nav-button px-3 sm:px-5">
                   Buat laporan
                 </Link>
                 <Link
@@ -295,22 +298,18 @@ export default function HomePage() {
       <section className="hero-section">
         <div className="container-main grid items-center gap-12 py-16 md:grid-cols-2 md:py-24">
           <div>
-            <span className="hero-tag">
-              PLATFORM INFORMASI BARANG HILANG
-            </span>
+            <span className="hero-tag">PLATFORM INFORMASI BARANG HILANG</span>
 
             <h1 className="hero-title mt-7">
               Barang hilang?
               <br />
-              <span className="text-blue-600">
-                Temukan kembali.
-              </span>
+              <span className="text-blue-600">Temukan kembali.</span>
             </h1>
 
             <p className="mt-6 max-w-lg text-lg leading-8 text-gray-600">
-              FindIt membantu menghubungkan orang yang kehilangan
-              barang dengan orang yang menemukannya. Satu informasi
-              bisa membuat barang kembali ke pemiliknya.
+              FindIt membantu menghubungkan orang yang kehilangan barang dengan
+              orang yang menemukannya. Satu informasi bisa membuat barang
+              kembali ke pemiliknya.
             </p>
 
             <div className="mt-9 flex flex-wrap gap-4">
@@ -364,9 +363,7 @@ export default function HomePage() {
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <p className="eyebrow">JELAJAHI LAPORAN</p>
-            <h2 className="section-title mt-2">
-              Laporan barang terbaru
-            </h2>
+            <h2 className="section-title mt-2">Laporan barang terbaru</h2>
           </div>
           <p className="text-sm text-gray-500">
             Menampilkan {reports.length} dari {total} laporan

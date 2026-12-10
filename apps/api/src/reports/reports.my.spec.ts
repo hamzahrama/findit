@@ -63,7 +63,18 @@ describe('ReportsService owner-scoped report management', () => {
 
         expect(mockFindUnique).toHaveBeenCalledWith(
             expect.objectContaining({
-                where: { id: reportId, deletedAt: null },
+                where: {
+                    id: reportId,
+                    deletedAt: null,
+                    moderationStatus: 'APPROVED',
+                },
+            }),
+        );
+        expect(mockFindUnique.mock.calls[0][0].omit).toEqual(
+            expect.objectContaining({
+                moderationReason: true,
+                moderatedById: true,
+                moderatedAt: true,
             }),
         );
     });
@@ -115,6 +126,34 @@ describe('ReportsService owner-scoped report management', () => {
             },
             data: { status: 'CLOSED' },
         });
+    });
+
+    it('returns owner reports regardless of moderation status', async () => {
+        await reportsService.findMine(ownerId);
+
+        expect(mockFindMany.mock.calls[0][0].where).not.toHaveProperty(
+            'moderationStatus',
+        );
+    });
+
+    it('resets moderation when an owner edits a report', async () => {
+        mockUpdateMany.mockResolvedValue({ count: 1 });
+
+        await reportsService.updateMine(ownerId, reportId, {
+            title: 'Updated report',
+        });
+
+        expect(mockUpdateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    title: 'Updated report',
+                    moderationStatus: 'PENDING',
+                    moderationReason: null,
+                    moderatedAt: null,
+                    moderatedById: null,
+                }),
+            }),
+        );
     });
 
     it('soft-deletes an owned report without deleting related records', async () => {

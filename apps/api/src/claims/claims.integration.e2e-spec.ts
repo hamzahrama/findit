@@ -5,14 +5,7 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import {
-    afterAll,
-    beforeAll,
-    describe,
-    expect,
-    it,
-    vi,
-} from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ClaimsService } from './claims.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsGateway } from '../notifications/notifications.gateway.js';
@@ -25,6 +18,7 @@ describe('ClaimsService PostgreSQL integration', () => {
     const outsiderId = randomUUID();
     const reportIds = {
         active: randomUUID(),
+        pendingModeration: randomUUID(),
         closed: randomUUID(),
         deleted: randomUUID(),
         duplicate: randomUUID(),
@@ -35,12 +29,7 @@ describe('ClaimsService PostgreSQL integration', () => {
         rejected: randomUUID(),
         list: randomUUID(),
     };
-    const userIds = [
-        ownerId,
-        claimantId,
-        secondClaimantId,
-        outsiderId,
-    ];
+    const userIds = [ownerId, claimantId, secondClaimantId, outsiderId];
 
     let prisma: PrismaService;
     let claimsService: ClaimsService;
@@ -50,6 +39,7 @@ describe('ClaimsService PostgreSQL integration', () => {
         id: string,
         status: 'ACTIVE' | 'CLOSED' = 'ACTIVE',
         deletedAt: Date | null = null,
+        moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED' = 'APPROVED',
     ) {
         await prisma.report.create({
             data: {
@@ -62,6 +52,7 @@ describe('ClaimsService PostgreSQL integration', () => {
                 location: 'Integration test fixture',
                 eventDate: new Date('2026-12-01T00:00:00.000Z'),
                 status,
+                moderationStatus,
                 deletedAt,
             },
         });
@@ -98,10 +89,9 @@ describe('ClaimsService PostgreSQL integration', () => {
         prisma = new PrismaService();
         await prisma.$connect();
         publishToUser = vi.fn();
-        const notifications = new NotificationsService(
-            prisma,
-            { publishToUser } as unknown as NotificationsGateway,
-        );
+        const notifications = new NotificationsService(prisma, {
+            publishToUser,
+        } as unknown as NotificationsGateway);
         claimsService = new ClaimsService(prisma, notifications);
 
         try {
@@ -137,6 +127,12 @@ describe('ClaimsService PostgreSQL integration', () => {
             });
 
             await createReport(reportIds.active);
+            await createReport(
+                reportIds.pendingModeration,
+                'ACTIVE',
+                null,
+                'PENDING',
+            );
             await createReport(reportIds.closed, 'CLOSED');
             await createReport(reportIds.deleted, 'ACTIVE', new Date());
             await createReport(reportIds.duplicate);
@@ -176,11 +172,9 @@ describe('ClaimsService PostgreSQL integration', () => {
     });
 
     it('creates a claim for an active found report', async () => {
-        const claim = await claimsService.create(
-            claimantId,
-            reportIds.active,
-            { description: 'I can identify a unique mark on this item.' },
-        );
+        const claim = await claimsService.create(claimantId, reportIds.active, {
+            description: 'I can identify a unique mark on this item.',
+        });
 
         expect(claim.reportId).toBe(reportIds.active);
         expect(claim.claimantId).toBe(claimantId);
@@ -212,6 +206,23 @@ describe('ClaimsService PostgreSQL integration', () => {
             ownerId,
             expect.objectContaining({ type: 'NEW_CLAIM' }),
         );
+    });
+
+    it('does not create claims or notifications for a report awaiting moderation', async () => {
+        await expect(
+            claimsService.create(claimantId, reportIds.pendingModeration, {
+                description: 'I can identify a unique mark on this item.',
+            }),
+        ).rejects.toThrow(NotFoundException);
+
+        expect(
+            await prisma.claim.count({
+                where: {
+                    reportId: reportIds.pendingModeration,
+                    claimantId,
+                },
+            }),
+        ).toBe(0);
     });
 
     it('rejects a claim for a closed report', async () => {
@@ -252,7 +263,9 @@ describe('ClaimsService PostgreSQL integration', () => {
             }),
         ]);
 
-        expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+        expect(
+            results.filter((result) => result.status === 'fulfilled'),
+        ).toHaveLength(1);
         const rejected = results.find(
             (result): result is PromiseRejectedResult =>
                 result.status === 'rejected',
@@ -268,10 +281,7 @@ describe('ClaimsService PostgreSQL integration', () => {
     it('allows only the claimant and report owner to read private claim evidence', async () => {
         const claim = await createClaim(reportIds.detail, claimantId);
 
-        const claimantView = await claimsService.findById(
-            claimantId,
-            claim.id,
-        );
+        const claimantView = await claimsService.findById(claimantId, claim.id);
         const ownerView = await claimsService.findById(ownerId, claim.id);
 
         expect(claimantView.description).toBe(claim.description);
@@ -287,7 +297,10 @@ describe('ClaimsService PostgreSQL integration', () => {
     it('lists claim summaries only for the report owner', async () => {
         const claim = await createClaim(reportIds.list, claimantId);
 
-        const result = await claimsService.findForReport(ownerId, reportIds.list);
+        const result = await claimsService.findForReport(
+            ownerId,
+            reportIds.list,
+        );
 
         expect(result.report.id).toBe(reportIds.list);
         expect(result.items).toHaveLength(1);
@@ -310,15 +323,17 @@ describe('ClaimsService PostgreSQL integration', () => {
             claimsService.approve(claimantId, claim.id),
         ).rejects.toThrow(NotFoundException);
         expect(
-            (await prisma.claim.findUniqueOrThrow({
-                where: { id: claim.id },
-                select: { status: true },
-            })).status,
+            (
+                await prisma.claim.findUniqueOrThrow({
+                    where: { id: claim.id },
+                    select: { status: true },
+                })
+            ).status,
         ).toBe('PENDING');
 
-        await expect(
-            claimsService.approve(ownerId, claim.id),
-        ).resolves.toEqual({ id: claim.id, status: 'APPROVED' });
+        await expect(claimsService.approve(ownerId, claim.id)).resolves.toEqual(
+            { id: claim.id, status: 'APPROVED' },
+        );
         expect(
             await prisma.notification.count({
                 where: {
@@ -328,9 +343,9 @@ describe('ClaimsService PostgreSQL integration', () => {
                 },
             }),
         ).toBe(1);
-        await expect(
-            claimsService.approve(ownerId, claim.id),
-        ).rejects.toThrow(ConflictException);
+        await expect(claimsService.approve(ownerId, claim.id)).rejects.toThrow(
+            ConflictException,
+        );
         expect(
             await prisma.notification.count({
                 where: {
@@ -370,8 +385,12 @@ describe('ClaimsService PostgreSQL integration', () => {
             where: { reportId: reportIds.concurrentDecision },
             select: { status: true },
         });
-        expect(claims.filter((item) => item.status === 'APPROVED')).toHaveLength(1);
-        expect(claims.filter((item) => item.status === 'PENDING')).toHaveLength(1);
+        expect(
+            claims.filter((item) => item.status === 'APPROVED'),
+        ).toHaveLength(1);
+        expect(claims.filter((item) => item.status === 'PENDING')).toHaveLength(
+            1,
+        );
     });
 
     it('persists the report owner rejection reason for the claimant', async () => {
@@ -381,10 +400,7 @@ describe('ClaimsService PostgreSQL integration', () => {
             reason: 'Ownership evidence did not match.',
         });
 
-        const claimantView = await claimsService.findById(
-            claimantId,
-            claim.id,
-        );
+        const claimantView = await claimsService.findById(claimantId, claim.id);
         expect(claimantView.status).toBe('REJECTED');
         expect(claimantView.rejectionReason).toBe(
             'Ownership evidence did not match.',

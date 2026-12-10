@@ -23,6 +23,12 @@ enum ReportStatus {
   CLOSED
 }
 
+enum ReportModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum ClaimStatus {
   PENDING
   APPROVED
@@ -54,41 +60,47 @@ enum NotificationType {
 }
 
 model User {
-  id            String         @id @default(uuid()) @db.Uuid
-  name          String
-  email         String         @unique
-  passwordHash  String
-  phone         String?
-  role          UserRole       @default(USER)
-  reports       Report[]
-  claims        Claim[]        @relation("ClaimantClaims")
-  sentMessages  Message[]      @relation("MessageSender")
-  notifications Notification[]
-  refreshTokens RefreshToken[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id               String         @id @default(uuid()) @db.Uuid
+  name             String
+  email            String         @unique
+  passwordHash     String
+  phone            String?
+  role             UserRole       @default(USER)
+  reports          Report[]
+  moderatedReports Report[]       @relation("ReportModerator")
+  claims           Claim[]        @relation("ClaimantClaims")
+  sentMessages     Message[]      @relation("MessageSender")
+  notifications    Notification[]
+  refreshTokens    RefreshToken[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   @@map("users")
 }
 
 model Report {
-  id           String        @id @default(uuid()) @db.Uuid
-  userId       String        @db.Uuid
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type         ReportType
-  title        String
-  description  String        @db.Text
-  category     String
-  location     String
-  eventDate    DateTime
-  status       ReportStatus  @default(ACTIVE)
-  images       ReportImage[]
-  claims       Claim[]
-  lostMatches  Match[]       @relation("LostReportMatches")
-  foundMatches Match[]       @relation("FoundReportMatches")
-  deletedAt    DateTime?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id               String                 @id @default(uuid()) @db.Uuid
+  userId           String                 @db.Uuid
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type             ReportType
+  title            String
+  description      String                 @db.Text
+  category         String
+  location         String
+  eventDate        DateTime
+  status           ReportStatus           @default(ACTIVE)
+  moderationStatus ReportModerationStatus @default(PENDING)
+  moderationReason String?                @db.Text
+  moderatedAt      DateTime?
+  moderatedById    String?                @db.Uuid
+  moderator        User?                  @relation("ReportModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  images           ReportImage[]
+  claims           Claim[]
+  lostMatches      Match[]                @relation("LostReportMatches")
+  foundMatches     Match[]                @relation("FoundReportMatches")
+  deletedAt        DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
   @@index([type, status])
   @@index([status, deletedAt])
@@ -96,6 +108,7 @@ model Report {
   @@index([userId])
   @@index([userId, deletedAt])
   @@index([eventDate])
+  @@index([moderationStatus, createdAt])
   @@map("reports")
 }
 
@@ -113,18 +126,18 @@ model ReportImage {
 }
 
 model Claim {
-  id          String      @id @default(uuid()) @db.Uuid
-  reportId    String      @db.Uuid
-  report      Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  claimantId  String      @db.Uuid
-  claimant    User        @relation("ClaimantClaims", fields: [claimantId], references: [id], onDelete: Cascade)
-  description String      @db.Text
-  rejectionReason String? @db.Text
-  status      ClaimStatus @default(PENDING)
-  messages    Message[]
-  handover    Handover?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id              String      @id @default(uuid()) @db.Uuid
+  reportId        String      @db.Uuid
+  report          Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  claimantId      String      @db.Uuid
+  claimant        User        @relation("ClaimantClaims", fields: [claimantId], references: [id], onDelete: Cascade)
+  description     String      @db.Text
+  rejectionReason String?     @db.Text
+  status          ClaimStatus @default(PENDING)
+  messages        Message[]
+  handover        Handover?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
   @@unique([reportId, claimantId])
   @@index([claimantId, status])

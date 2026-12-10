@@ -19,6 +19,7 @@ interface ClaimDecisionRecord {
     claimStatus: string;
     ownerId: string;
     reportStatus: string;
+    reportModerationStatus: string;
     reportDeletedAt: Date | null;
 }
 
@@ -52,6 +53,7 @@ export class ClaimsService {
                 c."status" AS "claimStatus",
                 r."userId" AS "ownerId",
                 r."status" AS "reportStatus",
+                r."moderationStatus" AS "reportModerationStatus",
                 r."deletedAt" AS "reportDeletedAt"
             FROM "claims" c
             INNER JOIN "reports" r ON r."id" = c."reportId"
@@ -76,10 +78,14 @@ export class ClaimsService {
             );
         }
 
-        if (claim.claimStatus !== 'PENDING') {
+        if (claim.reportModerationStatus !== 'APPROVED') {
             throw new ConflictException(
-                'Only pending claims can be decided',
+                'Claims can only be decided for approved reports',
             );
+        }
+
+        if (claim.claimStatus !== 'PENDING') {
+            throw new ConflictException('Only pending claims can be decided');
         }
     }
 
@@ -92,103 +98,111 @@ export class ClaimsService {
         }
 
         try {
-            const result = await this.prisma.$transaction(async (transaction) => {
-                const [report] = await transaction.$queryRaw<
-                    {
-                        id: string;
-                        userId: string;
-                        type: string;
-                        status: string;
-                    }[]
-                >`
-                    SELECT "id", "userId", "type", "status"
+            const result = await this.prisma.$transaction(
+                async (transaction) => {
+                    const [report] = await transaction.$queryRaw<
+                        {
+                            id: string;
+                            userId: string;
+                            type: string;
+                            status: string;
+                            moderationStatus: string;
+                        }[]
+                    >`
+                    SELECT "id", "userId", "type", "status", "moderationStatus"
                     FROM "reports"
                     WHERE "id" = ${reportId}::uuid
                       AND "deletedAt" IS NULL
                     FOR UPDATE
                 `;
 
-                if (!report) {
-                    throw new NotFoundException('Report not found');
-                }
+                    if (!report) {
+                        throw new NotFoundException('Report not found');
+                    }
 
-                if (report.userId === claimantId) {
-                    throw new BadRequestException(
-                        'You cannot claim your own report',
-                    );
-                }
+                    if (report.moderationStatus !== 'APPROVED') {
+                        throw new NotFoundException('Report not found');
+                    }
 
-                if (report.type !== 'FOUND') {
-                    throw new BadRequestException(
-                        'Claims can only be submitted for found-item reports',
-                    );
-                }
+                    if (report.userId === claimantId) {
+                        throw new BadRequestException(
+                            'You cannot claim your own report',
+                        );
+                    }
 
-                if (report.status !== 'ACTIVE') {
-                    throw new BadRequestException(
-                        'Claims can only be submitted for active reports',
-                    );
-                }
+                    if (report.type !== 'FOUND') {
+                        throw new BadRequestException(
+                            'Claims can only be submitted for found-item reports',
+                        );
+                    }
 
-                const existingClaim = await transaction.claim.findUnique({
-                    where: {
-                        reportId_claimantId: {
+                    if (report.status !== 'ACTIVE') {
+                        throw new BadRequestException(
+                            'Claims can only be submitted for active reports',
+                        );
+                    }
+
+                    const existingClaim = await transaction.claim.findUnique({
+                        where: {
+                            reportId_claimantId: {
+                                reportId,
+                                claimantId,
+                            },
+                        },
+                        select: { id: true },
+                    });
+
+                    if (existingClaim) {
+                        throw new ConflictException(
+                            'You have already submitted a claim for this report',
+                        );
+                    }
+
+                    const claim = await transaction.claim.create({
+                        data: {
                             reportId,
                             claimantId,
+                            description,
                         },
-                    },
-                    select: { id: true },
-                });
-
-                if (existingClaim) {
-                    throw new ConflictException(
-                        'You have already submitted a claim for this report',
-                    );
-                }
-
-                const claim = await transaction.claim.create({
-                    data: {
-                        reportId,
-                        claimantId,
-                        description,
-                    },
-                    include: {
-                        claimant: {
-                            select: {
-                                id: true,
-                                name: true,
+                        include: {
+                            claimant: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                },
+                            },
+                            report: {
+                                select: {
+                                    id: true,
+                                    title: true,
+                                    type: true,
+                                    status: true,
+                                },
                             },
                         },
-                        report: {
-                            select: {
-                                id: true,
-                                title: true,
-                                type: true,
-                                status: true,
+                    });
+
+                    const notification =
+                        await this.notifications.createInTransaction(
+                            transaction,
+                            {
+                                userId: report.userId,
+                                type: NotificationType.NEW_CLAIM,
+                                title: 'Klaim baru',
+                                body: 'Ada pengguna yang mengajukan klaim pada laporan Anda.',
+                                data: { claimId: claim.id, reportId },
                             },
+                        );
+
+                    return {
+                        claim: {
+                            ...claim,
+                            verificationQuestion: CLAIM_VERIFICATION_QUESTION,
                         },
-                    },
-                });
-
-                const notification = await this.notifications.createInTransaction(
-                    transaction,
-                    {
-                        userId: report.userId,
-                        type: NotificationType.NEW_CLAIM,
-                        title: 'Klaim baru',
-                        body: 'Ada pengguna yang mengajukan klaim pada laporan Anda.',
-                        data: { claimId: claim.id, reportId },
-                    },
-                );
-
-                return {
-                    claim: {
-                        ...claim,
-                        verificationQuestion: CLAIM_VERIFICATION_QUESTION,
-                    },
-                    notification,
-                };
-            });
+                        notification,
+                    };
+                },
+            );
 
             this.notifications.publish(result.notification);
             return result.claim;
@@ -296,10 +310,7 @@ export class ClaimsService {
 
     async approve(ownerId: string, claimId: string) {
         const result = await this.prisma.$transaction(async (transaction) => {
-            const claim = await this.lockClaimForDecision(
-                transaction,
-                claimId,
-            );
+            const claim = await this.lockClaimForDecision(transaction, claimId);
             this.assertOwnerCanDecide(claim, ownerId);
 
             const approvedClaim = await transaction.claim.findFirst({
@@ -366,10 +377,7 @@ export class ClaimsService {
         }
 
         const result = await this.prisma.$transaction(async (transaction) => {
-            const claim = await this.lockClaimForDecision(
-                transaction,
-                claimId,
-            );
+            const claim = await this.lockClaimForDecision(transaction, claimId);
             this.assertOwnerCanDecide(claim, ownerId);
 
             const updated = await transaction.claim.updateMany({

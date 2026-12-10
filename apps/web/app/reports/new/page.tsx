@@ -4,11 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
-import {
-  createReport,
-  uploadReportImage,
-  type ReportType,
-} from '@/lib/api';
+import { createReport, uploadReportImage, type ReportType } from '@/lib/api';
 
 const CATEGORIES = [
   'Elektronik',
@@ -181,17 +177,14 @@ export default function CreateReportPage() {
               Laporan berhasil dibuat
             </p>
             <h1 className="mt-2 text-2xl font-bold text-gray-900">
-              Terima kasih sudah berbagi informasi.
+              Laporanmu sedang ditinjau.
             </h1>
             <p className="mt-3 text-sm text-gray-600">
-              Laporanmu sekarang dapat dilihat oleh komunitas FindIt.
+              Laporan akan tampil kepada komunitas FindIt setelah disetujui.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Link
-                href={`/reports/${createdReportId}`}
-                className="primary-button w-auto"
-              >
-                Lihat laporan
+              <Link href="/reports/my" className="primary-button w-auto">
+                Lihat laporan saya
               </Link>
               <Link href="/" className="secondary-button">
                 Kembali ke beranda
@@ -334,7 +327,10 @@ export default function CreateReportPage() {
 
                 <div>
                   <label htmlFor="report-images" className="form-label">
-                    Foto barang <span className="font-normal text-gray-500">(opsional)</span>
+                    Foto barang{' '}
+                    <span className="font-normal text-gray-500">
+                      (opsional)
+                    </span>
                   </label>
                   <p className="mb-3 text-xs leading-5 text-gray-500">
                     Maksimal 5 foto. Format JPEG, PNG, atau WebP; ukuran tiap
@@ -384,7 +380,8 @@ export default function CreateReportPage() {
                                 previewUrls.current.delete(image.previewUrl);
                                 setImages((current) =>
                                   current.filter(
-                                    (item) => item.previewUrl !== image.previewUrl,
+                                    (item) =>
+                                      item.previewUrl !== image.previewUrl,
                                   ),
                                 );
                               }}
@@ -408,7 +405,11 @@ export default function CreateReportPage() {
               )}
 
               {progress && (
-                <p className="text-sm text-blue-700" role="status" aria-live="polite">
+                <p
+                  className="text-sm text-blue-700"
+                  role="status"
+                  aria-live="polite"
+                >
                   {progress}
                 </p>
               )}

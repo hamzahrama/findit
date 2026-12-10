@@ -5,11 +5,9 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { ReportModerationStatus } from '../generated/prisma/client.js';
 import { CreateReportDto, ReportType } from './dto/create-report.dto.js';
-import {
-    ListReportsDto,
-    ReportStatusFilter,
-} from './dto/list-reports.dto.js';
+import { ListReportsDto, ReportStatusFilter } from './dto/list-reports.dto.js';
 import { UpdateReportDto } from './dto/update-report.dto.js';
 
 const REPORT_INCLUDE = {
@@ -49,9 +47,12 @@ function buildReportWhere(query: ListReportsDto, userId?: string) {
         ...(userId ? { userId } : {}),
         ...(query.status
             ? { status: query.status }
-            : userId
-              ? {}
-              : { status: ReportStatusFilter.ACTIVE }),
+            : !userId
+              ? { status: ReportStatusFilter.ACTIVE }
+              : {}),
+        ...(!userId
+            ? { moderationStatus: ReportModerationStatus.APPROVED }
+            : {}),
         ...(query.type ? { type: query.type } : {}),
         ...(category
             ? { category: { equals: category, mode: 'insensitive' as const } }
@@ -92,13 +93,15 @@ export class ReportsService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly storageService: StorageService,
-    ) { }
+    ) {}
 
     async create(userId: string, dto: CreateReportDto) {
         if (dto.images && dto.images.length > 0) {
             for (const img of dto.images) {
                 if (!img.storagePath) {
-                    throw new BadRequestException('storagePath is required for report images');
+                    throw new BadRequestException(
+                        'storagePath is required for report images',
+                    );
                 }
                 await this.storageService.verifyUploadedReportImage(
                     userId,
@@ -117,16 +120,17 @@ export class ReportsService {
                 category: dto.category.trim(),
                 location: dto.location.trim(),
                 eventDate: new Date(dto.eventDate),
+                moderationStatus: 'PENDING',
                 ...(dto.images && dto.images.length > 0
                     ? {
-                        images: {
-                            create: dto.images.map((img, index) => ({
-                                imageUrl: img.imageUrl,
-                                storagePath: img.storagePath ?? null,
-                                sortOrder: index,
-                            })),
-                        },
-                    }
+                          images: {
+                              create: dto.images.map((img, index) => ({
+                                  imageUrl: img.imageUrl,
+                                  storagePath: img.storagePath ?? null,
+                                  sortOrder: index,
+                              })),
+                          },
+                      }
                     : {}),
             },
             include: REPORT_INCLUDE,
@@ -135,7 +139,7 @@ export class ReportsService {
     }
 
     async findAll(query: ListReportsDto = {}) {
-        return this.findReports(buildReportWhere(query), query);
+        return this.findReports(buildReportWhere(query), query, true);
     }
 
     async findMine(userId: string, query: ListReportsDto = {}) {
@@ -145,6 +149,7 @@ export class ReportsService {
     private async findReports(
         where: ReturnType<typeof buildReportWhere>,
         query: ListReportsDto,
+        publicOnly = false,
     ) {
         const page = query.page ?? 1;
         const limit = query.limit ?? 9;
@@ -159,7 +164,16 @@ export class ReportsService {
                 skip,
                 take: limit,
                 include: REPORT_INCLUDE,
-                omit: { deletedAt: true },
+                omit: {
+                    deletedAt: true,
+                    ...(publicOnly
+                        ? {
+                              moderationReason: true,
+                              moderatedById: true,
+                              moderatedAt: true,
+                          }
+                        : {}),
+                },
             }),
             this.prisma.report.count({ where }),
         ]);
@@ -191,9 +205,18 @@ export class ReportsService {
 
     async findOne(id: string) {
         const report = await this.prisma.report.findUnique({
-            where: { id, deletedAt: null },
+            where: {
+                id,
+                deletedAt: null,
+                moderationStatus: 'APPROVED',
+            },
             include: REPORT_INCLUDE,
-            omit: { deletedAt: true },
+            omit: {
+                deletedAt: true,
+                moderationReason: true,
+                moderatedById: true,
+                moderatedAt: true,
+            },
         });
 
         if (!report) {
@@ -203,11 +226,7 @@ export class ReportsService {
         return report;
     }
 
-    async updateMine(
-        userId: string,
-        id: string,
-        dto: UpdateReportDto,
-    ) {
+    async updateMine(userId: string, id: string, dto: UpdateReportDto) {
         const data: {
             type?: ReportType;
             title?: string;
@@ -215,6 +234,10 @@ export class ReportsService {
             category?: string;
             location?: string;
             eventDate?: Date;
+            moderationStatus?: ReportModerationStatus;
+            moderationReason?: string | null;
+            moderatedAt?: Date | null;
+            moderatedById?: string | null;
         } = {};
 
         if (dto.type !== undefined) data.type = dto.type;
@@ -229,7 +252,9 @@ export class ReportsService {
         }
 
         if (Object.keys(data).length === 0) {
-            throw new BadRequestException('At least one report field is required');
+            throw new BadRequestException(
+                'At least one report field is required',
+            );
         }
 
         if (data.title !== undefined && data.title.length < 3) {
@@ -244,6 +269,11 @@ export class ReportsService {
         if (data.location !== undefined && data.location.length < 2) {
             throw new BadRequestException('Location must not be blank');
         }
+
+        data.moderationStatus = ReportModerationStatus.PENDING;
+        data.moderationReason = null;
+        data.moderatedAt = null;
+        data.moderatedById = null;
 
         const result = await this.prisma.report.updateMany({
             where: { id, userId, deletedAt: null },

@@ -1,7 +1,4 @@
-import {
-    ConflictException,
-    NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -34,12 +31,14 @@ describe('ClaimsService ownership verification', () => {
             type: 'FOUND',
             status: 'ACTIVE',
         });
-        mockClaimsFindMany = vi.fn().mockResolvedValue([{
-            id: claimId,
-            status: 'PENDING',
-            createdAt,
-            claimant: { name: 'Claimant' },
-        }]);
+        mockClaimsFindMany = vi.fn().mockResolvedValue([
+            {
+                id: claimId,
+                status: 'PENDING',
+                createdAt,
+                claimant: { name: 'Claimant' },
+            },
+        ]);
         mockDetailFindUnique = vi.fn().mockResolvedValue({
             id: claimId,
             reportId,
@@ -65,15 +64,18 @@ describe('ClaimsService ownership verification', () => {
                 },
             },
         });
-        mockDecisionQuery = vi.fn().mockResolvedValue([{
-            id: claimId,
-            reportId,
-            claimantId,
-            claimStatus: 'PENDING',
-            ownerId,
-            reportStatus: 'ACTIVE',
-            reportDeletedAt: null,
-        }]);
+        mockDecisionQuery = vi.fn().mockResolvedValue([
+            {
+                id: claimId,
+                reportId,
+                claimantId,
+                claimStatus: 'PENDING',
+                ownerId,
+                reportStatus: 'ACTIVE',
+                reportModerationStatus: 'APPROVED',
+                reportDeletedAt: null,
+            },
+        ]);
         mockApprovedFindFirst = vi.fn().mockResolvedValue(null);
         mockUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
         mockHandoverUpsert = vi.fn().mockResolvedValue({ id: 'handover-1' });
@@ -185,9 +187,10 @@ describe('ClaimsService ownership verification', () => {
     });
 
     it('allows the report owner to approve a pending claim', async () => {
-        await expect(
-            claimsService.approve(ownerId, claimId),
-        ).resolves.toEqual({ id: claimId, status: 'APPROVED' });
+        await expect(claimsService.approve(ownerId, claimId)).resolves.toEqual({
+            id: claimId,
+            status: 'APPROVED',
+        });
 
         expect(mockDecisionQuery).toHaveBeenCalledTimes(1);
         expect(mockApprovedFindFirst).toHaveBeenCalledWith({
@@ -225,51 +228,78 @@ describe('ClaimsService ownership verification', () => {
     it('rejects approval if another claim for the report was already approved', async () => {
         mockApprovedFindFirst.mockResolvedValue({ id: 'other-claim' });
 
-        await expect(
-            claimsService.approve(ownerId, claimId),
-        ).rejects.toThrow(ConflictException);
+        await expect(claimsService.approve(ownerId, claimId)).rejects.toThrow(
+            ConflictException,
+        );
         expect(mockUpdateMany).not.toHaveBeenCalled();
         expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('rejects decisions for claims that are no longer pending', async () => {
-        mockDecisionQuery.mockResolvedValue([{
-            id: claimId,
-            reportId,
-            claimStatus: 'REJECTED',
-            ownerId,
-            reportStatus: 'ACTIVE',
-            reportDeletedAt: null,
-        }]);
+        mockDecisionQuery.mockResolvedValue([
+            {
+                id: claimId,
+                reportId,
+                claimStatus: 'REJECTED',
+                ownerId,
+                reportStatus: 'ACTIVE',
+                reportModerationStatus: 'APPROVED',
+                reportDeletedAt: null,
+            },
+        ]);
 
-        await expect(
-            claimsService.approve(ownerId, claimId),
-        ).rejects.toThrow(ConflictException);
+        await expect(claimsService.approve(ownerId, claimId)).rejects.toThrow(
+            ConflictException,
+        );
         expect(mockUpdateMany).not.toHaveBeenCalled();
     });
 
     it('rejects decisions when the report is no longer active', async () => {
-        mockDecisionQuery.mockResolvedValue([{
-            id: claimId,
-            reportId,
-            claimStatus: 'PENDING',
-            ownerId,
-            reportStatus: 'CLOSED',
-            reportDeletedAt: null,
-        }]);
+        mockDecisionQuery.mockResolvedValue([
+            {
+                id: claimId,
+                reportId,
+                claimStatus: 'PENDING',
+                ownerId,
+                reportStatus: 'CLOSED',
+                reportModerationStatus: 'APPROVED',
+                reportDeletedAt: null,
+            },
+        ]);
 
-        await expect(
-            claimsService.approve(ownerId, claimId),
-        ).rejects.toThrow(ConflictException);
+        await expect(claimsService.approve(ownerId, claimId)).rejects.toThrow(
+            ConflictException,
+        );
         expect(mockUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not allow claim decisions while the report awaits moderation', async () => {
+        mockDecisionQuery.mockResolvedValue([
+            {
+                id: claimId,
+                reportId,
+                claimStatus: 'PENDING',
+                ownerId,
+                reportStatus: 'ACTIVE',
+                reportModerationStatus: 'PENDING',
+                reportDeletedAt: null,
+            },
+        ]);
+
+        await expect(claimsService.approve(ownerId, claimId)).rejects.toThrow(
+            ConflictException,
+        );
+        expect(mockUpdateMany).not.toHaveBeenCalled();
+        expect(mockHandoverUpsert).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('returns 404 when the claim ID does not exist', async () => {
         mockDecisionQuery.mockResolvedValue([]);
 
-        await expect(
-            claimsService.approve(ownerId, claimId),
-        ).rejects.toThrow(NotFoundException);
+        await expect(claimsService.approve(ownerId, claimId)).rejects.toThrow(
+            NotFoundException,
+        );
         expect(mockUpdateMany).not.toHaveBeenCalled();
     });
 

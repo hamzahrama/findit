@@ -468,20 +468,20 @@ Acceptance Criteria:
 Deliverable: User dashboard selesai.
 Day 23 — Admin Dashboard
 Tugas:
-- [ ] Membuat role ADMIN.
-- [ ] Membuat Admin Guard.
-- [ ] Membuat halaman admin.
-- [ ] Membuat daftar laporan.
-- [ ] Membuat daftar laporan yang perlu dimoderasi.
-- [ ] Membuat halaman detail moderasi.
-- [ ] Membuat aksi approve/reject laporan.
-- [ ] Membuat alasan moderasi.
-- [ ] Membatasi akses halaman admin.
+- [x] Membuat role ADMIN.
+- [x] Membuat Admin Guard.
+- [x] Membuat halaman admin.
+- [x] Membuat daftar laporan.
+- [x] Membuat daftar laporan yang perlu dimoderasi.
+- [x] Membuat halaman detail moderasi.
+- [x] Membuat aksi approve/reject laporan.
+- [x] Membuat alasan moderasi.
+- [x] Membatasi akses halaman admin.
 Acceptance Criteria:
-- [ ] Hanya admin yang dapat membuka dashboard.
-- [ ] Admin dapat memoderasi laporan.
-- [ ] Aksi moderasi tersimpan.
-- [ ] User biasa tidak dapat mengakses endpoint admin.
+- [x] Hanya admin yang dapat membuka dashboard.
+- [x] Admin dapat memoderasi laporan.
+- [x] Aksi moderasi tersimpan.
+- [x] User biasa tidak dapat mengakses endpoint admin.
 Deliverable: Admin moderation berfungsi.
 Day 24 — Audit Log & Data Integrity
 Tugas:

@@ -25,12 +25,15 @@ describe('ClaimsService.create', () => {
     let mockPublishNotification: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
-        mockReportQuery = vi.fn().mockResolvedValue([{
-            id: reportId,
-            userId: ownerId,
-            type: 'FOUND',
-            status: 'ACTIVE',
-        }]);
+        mockReportQuery = vi.fn().mockResolvedValue([
+            {
+                id: reportId,
+                userId: ownerId,
+                type: 'FOUND',
+                status: 'ACTIVE',
+                moderationStatus: 'APPROVED',
+            },
+        ]);
         mockClaimFindUnique = vi.fn().mockResolvedValue(null);
         mockClaimCreate = vi.fn().mockResolvedValue({
             id: 'claim-1',
@@ -67,11 +70,7 @@ describe('ClaimsService.create', () => {
     });
 
     it('creates a pending claim with claimant identity from the caller', async () => {
-        const result = await claimsService.create(
-            claimantId,
-            reportId,
-            dto,
-        );
+        const result = await claimsService.create(claimantId, reportId, dto);
 
         expect(mockReportQuery).toHaveBeenCalledTimes(1);
         expect(mockReportQuery.mock.invocationCallOrder[0]).toBeLessThan(
@@ -110,9 +109,9 @@ describe('ClaimsService.create', () => {
                 data: { claimId: 'claim-1', reportId },
             }),
         );
-        expect(mockCreateNotification.mock.invocationCallOrder[0]).toBeGreaterThan(
-            mockClaimCreate.mock.invocationCallOrder[0],
-        );
+        expect(
+            mockCreateNotification.mock.invocationCallOrder[0],
+        ).toBeGreaterThan(mockClaimCreate.mock.invocationCallOrder[0]);
         expect(mockPublishNotification).toHaveBeenCalledTimes(1);
     });
 
@@ -137,12 +136,15 @@ describe('ClaimsService.create', () => {
     });
 
     it('rejects claiming an owned report', async () => {
-        mockReportQuery.mockResolvedValue([{
-            id: reportId,
-            userId: claimantId,
-            type: 'FOUND',
-            status: 'ACTIVE',
-        }]);
+        mockReportQuery.mockResolvedValue([
+            {
+                id: reportId,
+                userId: claimantId,
+                type: 'FOUND',
+                status: 'ACTIVE',
+                moderationStatus: 'APPROVED',
+            },
+        ]);
 
         await expect(
             claimsService.create(claimantId, reportId, dto),
@@ -151,12 +153,15 @@ describe('ClaimsService.create', () => {
     });
 
     it('only accepts claims for found-item reports', async () => {
-        mockReportQuery.mockResolvedValue([{
-            id: reportId,
-            userId: ownerId,
-            type: 'LOST',
-            status: 'ACTIVE',
-        }]);
+        mockReportQuery.mockResolvedValue([
+            {
+                id: reportId,
+                userId: ownerId,
+                type: 'LOST',
+                status: 'ACTIVE',
+                moderationStatus: 'APPROVED',
+            },
+        ]);
 
         await expect(
             claimsService.create(claimantId, reportId, dto),
@@ -167,12 +172,15 @@ describe('ClaimsService.create', () => {
     it.each(['CLOSED', 'RESOLVED'])(
         'rejects claims for %s reports',
         async (status) => {
-            mockReportQuery.mockResolvedValue([{
-                id: reportId,
-                userId: ownerId,
-                type: 'FOUND',
-                status,
-            }]);
+            mockReportQuery.mockResolvedValue([
+                {
+                    id: reportId,
+                    userId: ownerId,
+                    type: 'FOUND',
+                    status,
+                    moderationStatus: 'APPROVED',
+                },
+            ]);
 
             await expect(
                 claimsService.create(claimantId, reportId, dto),
@@ -189,6 +197,27 @@ describe('ClaimsService.create', () => {
         ).rejects.toThrow(ConflictException);
         expect(mockClaimCreate).not.toHaveBeenCalled();
     });
+
+    it.each(['PENDING', 'REJECTED'])(
+        'does not allow claims for %s reports',
+        async (moderationStatus) => {
+            mockReportQuery.mockResolvedValue([
+                {
+                    id: reportId,
+                    userId: ownerId,
+                    type: 'FOUND',
+                    status: 'ACTIVE',
+                    moderationStatus,
+                },
+            ]);
+
+            await expect(
+                claimsService.create(claimantId, reportId, dto),
+            ).rejects.toThrow(NotFoundException);
+            expect(mockClaimCreate).not.toHaveBeenCalled();
+            expect(mockCreateNotification).not.toHaveBeenCalled();
+        },
+    );
 
     it('maps a concurrent duplicate claim to a conflict response', async () => {
         mockClaimCreate.mockRejectedValue({ code: 'P2002' });

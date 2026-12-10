@@ -5,10 +5,7 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { StorageService } from '../storage/storage.service.js';
 import { ReportType } from './dto/create-report.dto.js';
-import {
-    ListReportsDto,
-    ReportStatusFilter,
-} from './dto/list-reports.dto.js';
+import { ListReportsDto, ReportStatusFilter } from './dto/list-reports.dto.js';
 import { ReportsService } from './reports.service.js';
 
 describe('ReportsService.findAll (search, filter, pagination)', () => {
@@ -49,10 +46,21 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
                 where: {
                     status: 'ACTIVE',
                     deletedAt: null,
+                    moderationStatus: 'APPROVED',
                     OR: [
                         { title: { contains: 'dompet', mode: 'insensitive' } },
-                        { description: { contains: 'dompet', mode: 'insensitive' } },
-                        { location: { contains: 'dompet', mode: 'insensitive' } },
+                        {
+                            description: {
+                                contains: 'dompet',
+                                mode: 'insensitive',
+                            },
+                        },
+                        {
+                            location: {
+                                contains: 'dompet',
+                                mode: 'insensitive',
+                            },
+                        },
                     ],
                 },
             }),
@@ -70,6 +78,7 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
                 where: {
                     status: 'ACTIVE',
                     deletedAt: null,
+                    moderationStatus: 'APPROVED',
                     type: ReportType.FOUND,
                     category: { equals: 'Elektronik', mode: 'insensitive' },
                 },
@@ -90,6 +99,7 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
                 where: {
                     deletedAt: null,
                     status: ReportStatusFilter.CLOSED,
+                    moderationStatus: 'APPROVED',
                     location: {
                         contains: 'Central Park',
                         mode: 'insensitive',
@@ -127,12 +137,12 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
         });
 
         expect(validateSync(valid)).toHaveLength(0);
-        expect(validateSync(invalidDate).map((error) => error.property)).toContain(
-            'dateFrom',
-        );
-        expect(validateSync(invalidStatus).map((error) => error.property)).toContain(
-            'status',
-        );
+        expect(
+            validateSync(invalidDate).map((error) => error.property),
+        ).toContain('dateFrom');
+        expect(
+            validateSync(invalidStatus).map((error) => error.property),
+        ).toContain('status');
     });
 
     it('calculates pagination skip, take, and meta correctly', async () => {
@@ -152,7 +162,7 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
         });
     });
 
-    it('only lists active reports that have not been soft-deleted publicly', async () => {
+    it('only lists approved active reports that have not been soft-deleted publicly', async () => {
         await reportsService.findAll();
 
         expect(mockFindMany).toHaveBeenCalledWith(
@@ -160,6 +170,7 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
                 where: expect.objectContaining({
                     status: 'ACTIVE',
                     deletedAt: null,
+                    moderationStatus: 'APPROVED',
                 }),
             }),
         );
@@ -167,6 +178,7 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
             where: expect.objectContaining({
                 status: 'ACTIVE',
                 deletedAt: null,
+                moderationStatus: 'APPROVED',
             }),
         });
     });

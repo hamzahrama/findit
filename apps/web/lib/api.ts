@@ -106,9 +106,7 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const message =
-      data?.message ??
-      data?.error ??
-      'Terjadi kesalahan. Silakan coba lagi.';
+      data?.message ?? data?.error ?? 'Terjadi kesalahan. Silakan coba lagi.';
 
     throw new ApiError(
       Array.isArray(message) ? message.join(', ') : message,
@@ -121,6 +119,7 @@ export async function apiRequest<T>(
 
 export type ReportType = 'LOST' | 'FOUND';
 export type ReportStatus = 'ACTIVE' | 'RESOLVED' | 'CLOSED';
+export type ReportModerationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface ReportImage {
   id: string;
@@ -138,6 +137,9 @@ export interface ReportItem {
   location: string;
   eventDate: string;
   status: ReportStatus;
+  moderationStatus?: ReportModerationStatus;
+  moderationReason?: string | null;
+  moderatedAt?: string | null;
   createdAt: string;
   user: {
     id: string;
@@ -229,10 +231,7 @@ export interface ClaimMessage {
 }
 
 export type NotificationType =
-  | 'NEW_CLAIM'
-  | 'CLAIM_APPROVED'
-  | 'CLAIM_REJECTED'
-  | 'NEW_MESSAGE';
+  'NEW_CLAIM' | 'CLAIM_APPROVED' | 'CLAIM_REJECTED' | 'NEW_MESSAGE';
 
 export interface NotificationItem {
   id: string;
@@ -358,10 +357,9 @@ export async function fetchClaimById(
   claimId: string,
   signal?: AbortSignal,
 ): Promise<ClaimDetail> {
-  return apiRequest<ClaimDetail>(
-    `/claims/${encodeURIComponent(claimId)}`,
-    { signal },
-  );
+  return apiRequest<ClaimDetail>(`/claims/${encodeURIComponent(claimId)}`, {
+    signal,
+  });
 }
 
 export async function fetchClaimHandover(
@@ -474,7 +472,11 @@ export async function fetchReportById(
   id: string,
   signal?: AbortSignal,
 ): Promise<ReportItem> {
-  return apiRequest<ReportItem>(`/reports/${encodeURIComponent(id)}`, { signal }, false);
+  return apiRequest<ReportItem>(
+    `/reports/${encodeURIComponent(id)}`,
+    { signal },
+    false,
+  );
 }
 
 export interface CreateReportImageInput {
@@ -568,9 +570,57 @@ export async function fetchMyReportById(
   id: string,
   signal?: AbortSignal,
 ): Promise<ReportItem> {
-  return apiRequest<ReportItem>(
-    `/reports/my/${encodeURIComponent(id)}`,
+  return apiRequest<ReportItem>(`/reports/my/${encodeURIComponent(id)}`, {
+    signal,
+  });
+}
+
+export interface ModerationReportsParams {
+  status?: ReportModerationStatus;
+  page?: number;
+  limit?: number;
+}
+
+export async function fetchModerationReports(
+  params: ModerationReportsParams = {},
+  signal?: AbortSignal,
+): Promise<ReportsListResponse> {
+  const searchParams = new URLSearchParams();
+  if (params.status) searchParams.set('status', params.status);
+  if (params.page && params.page > 1) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params.limit) searchParams.set('limit', String(params.limit));
+  const query = searchParams.toString();
+  return apiRequest<ReportsListResponse>(
+    `/admin/reports${query ? `?${query}` : ''}`,
     { signal },
+  );
+}
+
+export async function fetchModerationReport(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ReportItem> {
+  return apiRequest<ReportItem>(`/admin/reports/${encodeURIComponent(id)}`, {
+    signal,
+  });
+}
+
+export async function approveReport(id: string): Promise<ReportItem> {
+  return apiRequest<ReportItem>(
+    `/admin/reports/${encodeURIComponent(id)}/approve`,
+    { method: 'PATCH' },
+  );
+}
+
+export async function rejectReport(
+  id: string,
+  reason: string,
+): Promise<ReportItem> {
+  return apiRequest<ReportItem>(
+    `/admin/reports/${encodeURIComponent(id)}/reject`,
+    { method: 'PATCH', body: JSON.stringify({ reason }) },
   );
 }
 
@@ -585,10 +635,9 @@ export async function updateMyReport(
 }
 
 export async function closeMyReport(id: string): Promise<ReportItem> {
-  return apiRequest<ReportItem>(
-    `/reports/my/${encodeURIComponent(id)}/close`,
-    { method: 'PATCH' },
-  );
+  return apiRequest<ReportItem>(`/reports/my/${encodeURIComponent(id)}/close`, {
+    method: 'PATCH',
+  });
 }
 
 export async function deleteMyReport(
