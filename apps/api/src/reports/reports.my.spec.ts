@@ -8,6 +8,7 @@ describe('ReportsService owner-scoped report management', () => {
     const ownerId = '11111111-1111-4111-8111-111111111111';
     const otherUserId = '22222222-2222-4222-8222-222222222222';
     const reportId = '33333333-3333-4333-8333-333333333333';
+    const updatedAt = new Date('2026-12-10T10:00:00.000Z');
 
     let reportsService: ReportsService;
     let mockFindMany: ReturnType<typeof vi.fn>;
@@ -15,6 +16,8 @@ describe('ReportsService owner-scoped report management', () => {
     let mockFindFirst: ReturnType<typeof vi.fn>;
     let mockFindUnique: ReturnType<typeof vi.fn>;
     let mockUpdateMany: ReturnType<typeof vi.fn>;
+    let mockAuditLogCreate: ReturnType<typeof vi.fn>;
+    let mockTransaction: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         mockFindMany = vi.fn().mockResolvedValue([]);
@@ -24,10 +27,25 @@ describe('ReportsService owner-scoped report management', () => {
             userId: ownerId,
             type: ReportType.LOST,
             status: 'ACTIVE',
+            moderationStatus: 'APPROVED',
+            updatedAt,
             images: [],
         });
         mockFindUnique = vi.fn().mockResolvedValue(null);
         mockUpdateMany = vi.fn().mockResolvedValue({ count: 0 });
+        mockAuditLogCreate = vi.fn().mockResolvedValue({ id: 'audit-1' });
+
+        const transaction = {
+            report: {
+                findFirst: mockFindFirst,
+                updateMany: mockUpdateMany,
+            },
+            auditLog: { create: mockAuditLogCreate },
+        };
+        mockTransaction = vi.fn(
+            (callback: (tx: typeof transaction) => Promise<unknown>) =>
+                callback(transaction),
+        );
 
         reportsService = new ReportsService(
             {
@@ -38,6 +56,7 @@ describe('ReportsService owner-scoped report management', () => {
                     findUnique: mockFindUnique,
                     updateMany: mockUpdateMany,
                 },
+                $transaction: mockTransaction,
             } as never,
             {} as StorageService,
         );
@@ -80,52 +99,41 @@ describe('ReportsService owner-scoped report management', () => {
     });
 
     it('does not update a report when it is not owned by the requesting user', async () => {
+        mockFindFirst.mockResolvedValue(null);
+
         await expect(
             reportsService.updateMine(otherUserId, reportId, {
                 title: 'Updated report',
             }),
         ).rejects.toThrow(NotFoundException);
 
-        expect(mockUpdateMany).toHaveBeenCalledWith(
-            expect.objectContaining({
-                where: {
-                    id: reportId,
-                    userId: otherUserId,
-                    deletedAt: null,
-                },
-            }),
-        );
-        expect(mockFindFirst).not.toHaveBeenCalled();
+        expect(mockFindFirst).toHaveBeenCalledWith({
+            where: { id: reportId, userId: otherUserId, deletedAt: null },
+            select: { updatedAt: true, moderationStatus: true },
+        });
+        expect(mockUpdateMany).not.toHaveBeenCalled();
     });
 
     it('does not delete a report when it is not owned by the requesting user', async () => {
+        mockFindFirst.mockResolvedValue(null);
+
         await expect(
             reportsService.deleteMine(otherUserId, reportId),
         ).rejects.toThrow(NotFoundException);
 
-        expect(mockUpdateMany).toHaveBeenCalledWith({
-            where: {
-                id: reportId,
-                userId: otherUserId,
-                deletedAt: null,
-            },
-            data: { deletedAt: expect.any(Date) },
-        });
+        expect(mockUpdateMany).not.toHaveBeenCalled();
+        expect(mockAuditLogCreate).not.toHaveBeenCalled();
     });
 
     it('does not close a report when it is not owned by the requesting user', async () => {
+        mockFindFirst.mockResolvedValue(null);
+
         await expect(
             reportsService.closeMine(otherUserId, reportId),
         ).rejects.toThrow(NotFoundException);
 
-        expect(mockUpdateMany).toHaveBeenCalledWith({
-            where: {
-                id: reportId,
-                userId: otherUserId,
-                deletedAt: null,
-            },
-            data: { status: 'CLOSED' },
-        });
+        expect(mockUpdateMany).not.toHaveBeenCalled();
+        expect(mockAuditLogCreate).not.toHaveBeenCalled();
     });
 
     it('returns owner reports regardless of moderation status', async () => {
@@ -145,6 +153,12 @@ describe('ReportsService owner-scoped report management', () => {
 
         expect(mockUpdateMany).toHaveBeenCalledWith(
             expect.objectContaining({
+                where: {
+                    id: reportId,
+                    userId: ownerId,
+                    deletedAt: null,
+                    updatedAt,
+                },
                 data: expect.objectContaining({
                     title: 'Updated report',
                     moderationStatus: 'PENDING',
@@ -154,6 +168,18 @@ describe('ReportsService owner-scoped report management', () => {
                 }),
             }),
         );
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: ownerId,
+                action: 'REPORT_UPDATED',
+                entityType: 'REPORT',
+                entityId: reportId,
+                details: {
+                    moderationStatusBefore: 'APPROVED',
+                    moderationStatusAfter: 'PENDING',
+                },
+            },
+        });
     });
 
     it('soft-deletes an owned report without deleting related records', async () => {
@@ -165,13 +191,66 @@ describe('ReportsService owner-scoped report management', () => {
             id: reportId,
             deletedAt: expect.any(Date),
         });
+        expect(mockUpdateMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    id: reportId,
+                    userId: ownerId,
+                    deletedAt: null,
+                    updatedAt,
+                },
+                data: { deletedAt: expect.any(Date) },
+            }),
+        );
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: ownerId,
+                action: 'REPORT_SOFT_DELETED',
+                entityType: 'REPORT',
+                entityId: reportId,
+                details: { status: 'ACTIVE' },
+            },
+        });
+    });
+
+    it('records report closure in the same transaction', async () => {
+        mockUpdateMany.mockResolvedValue({ count: 1 });
+
+        await reportsService.closeMine(ownerId, reportId);
+
         expect(mockUpdateMany).toHaveBeenCalledWith({
             where: {
                 id: reportId,
                 userId: ownerId,
                 deletedAt: null,
+                status: 'ACTIVE',
+                updatedAt,
             },
-            data: { deletedAt: expect.any(Date) },
+            data: { status: 'CLOSED' },
         });
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: ownerId,
+                action: 'REPORT_STATUS_CHANGED',
+                entityType: 'REPORT',
+                entityId: reportId,
+                details: {
+                    from: 'ACTIVE',
+                    to: 'CLOSED',
+                    source: 'OWNER_CLOSED',
+                },
+            },
+        });
+    });
+
+    it('does not write an audit entry when a concurrent report edit conflicts', async () => {
+        mockUpdateMany.mockResolvedValue({ count: 0 });
+
+        await expect(
+            reportsService.updateMine(ownerId, reportId, {
+                title: 'Updated report',
+            }),
+        ).rejects.toThrow('Report changed while it was being edited');
+        expect(mockAuditLogCreate).not.toHaveBeenCalled();
     });
 });

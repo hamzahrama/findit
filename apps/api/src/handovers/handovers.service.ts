@@ -4,10 +4,13 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import {
+    AuditAction,
+    AuditEntityType,
     HandoverStatus,
     NotificationType,
     Prisma,
 } from '../generated/prisma/client.js';
+import { recordAuditLog } from '../audit-log/audit-log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { StoredNotification } from '../notifications/notifications.types.js';
@@ -214,6 +217,19 @@ export class HandoversService {
                         'The report status changed during handover confirmation',
                     );
                 }
+                await recordAuditLog(transaction, {
+                    actorId: userId,
+                    action: AuditAction.REPORT_STATUS_CHANGED,
+                    entityType: AuditEntityType.REPORT,
+                    entityId: claim.reportId,
+                    details: {
+                        from: 'ACTIVE',
+                        to: 'RESOLVED',
+                        source: 'HANDOVER_COMPLETED',
+                        claimId,
+                        handoverId: current.id,
+                    },
+                });
             }
 
             const notificationData = {

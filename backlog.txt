@@ -485,19 +485,20 @@ Acceptance Criteria:
 Deliverable: Admin moderation berfungsi.
 Day 24 — Audit Log & Data Integrity
 Tugas:
-- [ ] Membuat sistem audit log.
-- [ ] Mencatat perubahan status laporan.
-- [ ] Mencatat keputusan klaim.
-- [ ] Mencatat aksi admin.
-- [ ] Membuat endpoint audit log admin.
-- [ ] Memastikan operasi penting menggunakan transaksi.
-- [ ] Memeriksa foreign key dan constraint.
-- [ ] Menguji kondisi konflik perubahan data.
+- [x] Membuat sistem audit log.
+- [x] Mencatat perubahan status laporan.
+- [x] Mencatat keputusan klaim.
+- [x] Mencatat aksi admin.
+- [x] Membuat endpoint audit log admin.
+- [x] Memastikan operasi penting menggunakan transaksi.
+- [x] Memeriksa foreign key dan constraint.
+- [x] Menguji kondisi konflik perubahan data.
 Acceptance Criteria:
-- [ ] Aksi sensitif memiliki riwayat.
-- [ ] Riwayat tidak dapat diedit pengguna biasa.
-- [ ] Perubahan status dapat ditelusuri.
+- [x] Aksi sensitif memiliki riwayat.
+- [x] Riwayat tidak dapat diedit pengguna biasa.
+- [x] Perubahan status dapat ditelusuri.
 Deliverable: Audit log dan integritas data selesai.
+Catatan validasi: Schema, migration, unit tests, lint, dan build lolos; migration belum diterapkan ke PostgreSQL, sehingga persistence end-to-end belum diverifikasi.
 Day 25 — Matching System
 Tugas:
 - [ ] Membuat MatchesModule.

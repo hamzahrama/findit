@@ -1,8 +1,14 @@
 import {
     BadRequestException,
+    ConflictException,
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
+import {
+    AuditAction,
+    AuditEntityType,
+} from '../generated/prisma/client.js';
+import { recordAuditLog } from '../audit-log/audit-log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { ReportModerationStatus } from '../generated/prisma/client.js';
@@ -275,41 +281,128 @@ export class ReportsService {
         data.moderatedAt = null;
         data.moderatedById = null;
 
-        const result = await this.prisma.report.updateMany({
-            where: { id, userId, deletedAt: null },
-            data,
-        });
+        await this.prisma.$transaction(async (transaction) => {
+            const current = await transaction.report.findFirst({
+                where: { id, userId, deletedAt: null },
+                select: { updatedAt: true, moderationStatus: true },
+            });
 
-        if (result.count === 0) {
-            throw new NotFoundException('Report not found');
-        }
+            if (!current) {
+                throw new NotFoundException('Report not found');
+            }
+
+            const result = await transaction.report.updateMany({
+                where: {
+                    id,
+                    userId,
+                    deletedAt: null,
+                    updatedAt: current.updatedAt,
+                },
+                data,
+            });
+
+            if (result.count !== 1) {
+                throw new ConflictException(
+                    'Report changed while it was being edited',
+                );
+            }
+
+            await recordAuditLog(transaction, {
+                actorId: userId,
+                action: AuditAction.REPORT_UPDATED,
+                entityType: AuditEntityType.REPORT,
+                entityId: id,
+                details: {
+                    moderationStatusBefore: current.moderationStatus,
+                    moderationStatusAfter: ReportModerationStatus.PENDING,
+                },
+            });
+        });
 
         return this.findMineById(userId, id);
     }
 
     async closeMine(userId: string, id: string) {
-        const result = await this.prisma.report.updateMany({
-            where: { id, userId, deletedAt: null },
-            data: { status: 'CLOSED' },
-        });
+        await this.prisma.$transaction(async (transaction) => {
+            const current = await transaction.report.findFirst({
+                where: { id, userId, deletedAt: null },
+                select: { status: true, updatedAt: true },
+            });
 
-        if (result.count === 0) {
-            throw new NotFoundException('Report not found');
-        }
+            if (!current) {
+                throw new NotFoundException('Report not found');
+            }
+            if (current.status === 'CLOSED') return;
+
+            const result = await transaction.report.updateMany({
+                where: {
+                    id,
+                    userId,
+                    deletedAt: null,
+                    status: current.status,
+                    updatedAt: current.updatedAt,
+                },
+                data: { status: 'CLOSED' },
+            });
+
+            if (result.count !== 1) {
+                throw new ConflictException(
+                    'Report status changed before it could be closed',
+                );
+            }
+
+            await recordAuditLog(transaction, {
+                actorId: userId,
+                action: AuditAction.REPORT_STATUS_CHANGED,
+                entityType: AuditEntityType.REPORT,
+                entityId: id,
+                details: {
+                    from: current.status,
+                    to: 'CLOSED',
+                    source: 'OWNER_CLOSED',
+                },
+            });
+        });
 
         return this.findMineById(userId, id);
     }
 
     async deleteMine(userId: string, id: string) {
         const deletedAt = new Date();
-        const result = await this.prisma.report.updateMany({
-            where: { id, userId, deletedAt: null },
-            data: { deletedAt },
-        });
+        await this.prisma.$transaction(async (transaction) => {
+            const current = await transaction.report.findFirst({
+                where: { id, userId, deletedAt: null },
+                select: { status: true, updatedAt: true },
+            });
 
-        if (result.count === 0) {
-            throw new NotFoundException('Report not found');
-        }
+            if (!current) {
+                throw new NotFoundException('Report not found');
+            }
+
+            const result = await transaction.report.updateMany({
+                where: {
+                    id,
+                    userId,
+                    deletedAt: null,
+                    updatedAt: current.updatedAt,
+                },
+                data: { deletedAt },
+            });
+
+            if (result.count !== 1) {
+                throw new ConflictException(
+                    'Report changed before it could be deleted',
+                );
+            }
+
+            await recordAuditLog(transaction, {
+                actorId: userId,
+                action: AuditAction.REPORT_SOFT_DELETED,
+                entityType: AuditEntityType.REPORT,
+                entityId: id,
+                details: { status: current.status },
+            });
+        });
 
         return { id, deletedAt };
     }

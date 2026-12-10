@@ -10,6 +10,8 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AuditLogService } from '../audit-log/audit-log.service.js';
+import { ListAuditLogsDto } from '../audit-log/dto/list-audit-logs.dto.js';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard.js';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
@@ -22,7 +24,16 @@ import { RejectReportModerationDto } from './dto/reject-report-moderation.dto.js
 @UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('admin')
 export class AdminController {
-    constructor(private readonly adminReports: AdminReportsService) {}
+    constructor(
+        private readonly adminReports: AdminReportsService,
+        private readonly auditLogs: AuditLogService,
+    ) {}
+
+    @Get('audit-logs')
+    @ApiOperation({ summary: 'List audit history for administrators' })
+    findAuditLogs(@Query() query: ListAuditLogsDto) {
+        return this.auditLogs.findAll(query);
+    }
 
     @Get('reports')
     @ApiOperation({ summary: 'List reports for moderation' })

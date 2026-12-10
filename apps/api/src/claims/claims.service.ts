@@ -4,10 +4,15 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
-import { NotificationType } from '../generated/prisma/client.js';
+import {
+    AuditAction,
+    AuditEntityType,
+    NotificationType,
+} from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { recordAuditLog } from '../audit-log/audit-log.service.js';
 import { CLAIM_VERIFICATION_QUESTION } from './claims.constants.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
 import { RejectClaimDto } from './dto/reject-claim.dto.js';
@@ -341,6 +346,18 @@ export class ClaimsService {
                 );
             }
 
+            await recordAuditLog(transaction, {
+                actorId: ownerId,
+                action: AuditAction.CLAIM_APPROVED,
+                entityType: AuditEntityType.CLAIM,
+                entityId: claimId,
+                details: {
+                    from: 'PENDING',
+                    to: 'APPROVED',
+                    reportId: claim.reportId,
+                },
+            });
+
             await transaction.handover.upsert({
                 where: { claimId },
                 create: { claimId },
@@ -396,6 +413,19 @@ export class ClaimsService {
                     'Only pending claims can be decided',
                 );
             }
+
+            await recordAuditLog(transaction, {
+                actorId: ownerId,
+                action: AuditAction.CLAIM_REJECTED,
+                entityType: AuditEntityType.CLAIM,
+                entityId: claimId,
+                details: {
+                    from: 'PENDING',
+                    to: 'REJECTED',
+                    reportId: claim.reportId,
+                    reason,
+                },
+            });
 
             const notification = await this.notifications.createInTransaction(
                 transaction,

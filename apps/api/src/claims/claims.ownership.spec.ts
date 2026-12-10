@@ -21,6 +21,7 @@ describe('ClaimsService ownership verification', () => {
     let mockApprovedFindFirst: ReturnType<typeof vi.fn>;
     let mockUpdateMany: ReturnType<typeof vi.fn>;
     let mockHandoverUpsert: ReturnType<typeof vi.fn>;
+    let mockAuditLogCreate: ReturnType<typeof vi.fn>;
     let mockCreateNotification: ReturnType<typeof vi.fn>;
     let mockPublishNotification: ReturnType<typeof vi.fn>;
 
@@ -79,6 +80,7 @@ describe('ClaimsService ownership verification', () => {
         mockApprovedFindFirst = vi.fn().mockResolvedValue(null);
         mockUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
         mockHandoverUpsert = vi.fn().mockResolvedValue({ id: 'handover-1' });
+        mockAuditLogCreate = vi.fn().mockResolvedValue({ id: 'audit-1' });
         mockCreateNotification = vi.fn().mockResolvedValue({
             id: 'notification-1',
             userId: claimantId,
@@ -92,6 +94,7 @@ describe('ClaimsService ownership verification', () => {
                 updateMany: mockUpdateMany,
             },
             handover: { upsert: mockHandoverUpsert },
+            auditLog: { create: mockAuditLogCreate },
         };
         const mockTransaction = vi.fn(
             (callback: (tx: typeof transaction) => Promise<unknown>) =>
@@ -206,6 +209,19 @@ describe('ClaimsService ownership verification', () => {
             create: { claimId },
             update: {},
         });
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: ownerId,
+                action: 'CLAIM_APPROVED',
+                entityType: 'CLAIM',
+                entityId: claimId,
+                details: {
+                    from: 'PENDING',
+                    to: 'APPROVED',
+                    reportId,
+                },
+            },
+        });
         expect(mockCreateNotification).toHaveBeenCalledWith(
             expect.any(Object),
             expect.objectContaining({
@@ -232,6 +248,7 @@ describe('ClaimsService ownership verification', () => {
             ConflictException,
         );
         expect(mockUpdateMany).not.toHaveBeenCalled();
+        expect(mockAuditLogCreate).not.toHaveBeenCalled();
         expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
@@ -319,6 +336,20 @@ describe('ClaimsService ownership verification', () => {
             data: {
                 status: 'REJECTED',
                 rejectionReason: 'Bukti kepemilikan tidak cocok.',
+            },
+        });
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: ownerId,
+                action: 'CLAIM_REJECTED',
+                entityType: 'CLAIM',
+                entityId: claimId,
+                details: {
+                    from: 'PENDING',
+                    to: 'REJECTED',
+                    reportId,
+                    reason: 'Bukti kepemilikan tidak cocok.',
+                },
             },
         });
         expect(mockCreateNotification).toHaveBeenCalledWith(

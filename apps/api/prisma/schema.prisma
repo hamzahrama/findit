@@ -59,6 +59,21 @@ enum NotificationType {
   NEW_MATCH
 }
 
+enum AuditAction {
+  REPORT_STATUS_CHANGED
+  REPORT_MODERATION_APPROVED
+  REPORT_MODERATION_REJECTED
+  CLAIM_APPROVED
+  CLAIM_REJECTED
+  REPORT_UPDATED
+  REPORT_SOFT_DELETED
+}
+
+enum AuditEntityType {
+  REPORT
+  CLAIM
+}
+
 model User {
   id               String         @id @default(uuid()) @db.Uuid
   name             String
@@ -71,6 +86,7 @@ model User {
   claims           Claim[]        @relation("ClaimantClaims")
   sentMessages     Message[]      @relation("MessageSender")
   notifications    Notification[]
+  auditLogs        AuditLog[]     @relation("AuditActor")
   refreshTokens    RefreshToken[]
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -206,6 +222,21 @@ model Match {
   @@index([lostReportId, status])
   @@index([foundReportId, status])
   @@map("matches")
+}
+
+model AuditLog {
+  id         String          @id @default(uuid()) @db.Uuid
+  actorId    String?         @db.Uuid
+  actor      User?           @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     AuditAction
+  entityType AuditEntityType
+  entityId   String          @db.Uuid
+  details    Json
+  createdAt  DateTime        @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@map("audit_logs")
 }
 
 model RefreshToken {

@@ -17,6 +17,8 @@ describe('AdminReportsService', () => {
     let mockCount: ReturnType<typeof vi.fn>;
     let mockFindFirst: ReturnType<typeof vi.fn>;
     let mockUpdateMany: ReturnType<typeof vi.fn>;
+    let mockAuditLogCreate: ReturnType<typeof vi.fn>;
+    let mockTransaction: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         mockFindMany = vi.fn().mockResolvedValue([]);
@@ -26,6 +28,18 @@ describe('AdminReportsService', () => {
             moderationStatus: ReportModerationStatus.APPROVED,
         });
         mockUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+        mockAuditLogCreate = vi.fn().mockResolvedValue({ id: 'audit-1' });
+        const transaction = {
+            report: {
+                findFirst: mockFindFirst,
+                updateMany: mockUpdateMany,
+            },
+            auditLog: { create: mockAuditLogCreate },
+        };
+        mockTransaction = vi.fn(
+            (callback: (tx: typeof transaction) => Promise<unknown>) =>
+                callback(transaction),
+        );
         service = new AdminReportsService({
             report: {
                 findMany: mockFindMany,
@@ -33,6 +47,7 @@ describe('AdminReportsService', () => {
                 findFirst: mockFindFirst,
                 updateMany: mockUpdateMany,
             },
+            $transaction: mockTransaction,
         } as unknown as PrismaService);
     });
 
@@ -95,6 +110,18 @@ describe('AdminReportsService', () => {
                 where: { id: reportId, deletedAt: null },
             }),
         );
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: adminId,
+                action: 'REPORT_MODERATION_APPROVED',
+                entityType: 'REPORT',
+                entityId: reportId,
+                details: {
+                    from: 'PENDING',
+                    to: 'APPROVED',
+                },
+            },
+        });
     });
 
     it('trims and stores a rejection reason', async () => {
@@ -112,6 +139,19 @@ describe('AdminReportsService', () => {
                 }),
             }),
         );
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: adminId,
+                action: 'REPORT_MODERATION_REJECTED',
+                entityType: 'REPORT',
+                entityId: reportId,
+                details: {
+                    from: 'PENDING',
+                    to: 'REJECTED',
+                    reason: 'Foto tidak menunjukkan barang dengan jelas.',
+                },
+            },
+        });
     });
 
     it('rejects blank reasons and non-pending decisions', async () => {
@@ -124,6 +164,7 @@ describe('AdminReportsService', () => {
         await expect(service.approve(adminId, reportId)).rejects.toThrow(
             ConflictException,
         );
+        expect(mockAuditLogCreate).not.toHaveBeenCalled();
     });
 
     it('returns not found when the moderation target does not exist', async () => {

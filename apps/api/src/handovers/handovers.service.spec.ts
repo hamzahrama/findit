@@ -25,6 +25,7 @@ describe('HandoversService', () => {
     let mockHandoverUpdate: ReturnType<typeof vi.fn>;
     let mockHandoverFindUniqueOrThrow: ReturnType<typeof vi.fn>;
     let mockReportUpdateMany: ReturnType<typeof vi.fn>;
+    let mockAuditLogCreate: ReturnType<typeof vi.fn>;
     let mockCreateNotification: ReturnType<typeof vi.fn>;
     let mockPublishNotification: ReturnType<typeof vi.fn>;
 
@@ -82,6 +83,7 @@ describe('HandoversService', () => {
             completedAt: null,
         });
         mockReportUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+        mockAuditLogCreate = vi.fn().mockResolvedValue({ id: 'audit-1' });
         mockCreateNotification = vi.fn().mockImplementation(
             async (_transaction, input) => ({
                 id: `notification-${input.userId}`,
@@ -105,6 +107,7 @@ describe('HandoversService', () => {
                 findUniqueOrThrow: mockHandoverFindUniqueOrThrow,
             },
             report: { updateMany: mockReportUpdateMany },
+            auditLog: { create: mockAuditLogCreate },
         };
         mockTransaction = vi.fn(
             (callback: (tx: typeof transaction) => Promise<unknown>) =>
@@ -200,6 +203,21 @@ describe('HandoversService', () => {
             where: { id: reportId, status: 'ACTIVE', deletedAt: null },
             data: { status: 'RESOLVED' },
         });
+        expect(mockAuditLogCreate).toHaveBeenCalledWith({
+            data: {
+                actorId: claimantId,
+                action: 'REPORT_STATUS_CHANGED',
+                entityType: 'REPORT',
+                entityId: reportId,
+                details: {
+                    from: 'ACTIVE',
+                    to: 'RESOLVED',
+                    source: 'HANDOVER_COMPLETED',
+                    claimId,
+                    handoverId,
+                },
+            },
+        });
         expect(mockCreateNotification).toHaveBeenCalledTimes(2);
         expect(mockCreateNotification).toHaveBeenNthCalledWith(
             1,
@@ -253,6 +271,30 @@ describe('HandoversService', () => {
         await expect(
             handoversService.confirmAsClaimant(claimantId, claimId),
         ).rejects.toThrow(ConflictException);
+        expect(mockAuditLogCreate).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
+        expect(mockPublishNotification).not.toHaveBeenCalled();
+    });
+
+    it('does not publish handover notifications if audit persistence fails', async () => {
+        mockHandoverRaw.mockResolvedValue([{
+            id: handoverId,
+            claimId,
+            status: 'OWNER_CONFIRMED',
+            ownerConfirmedAt,
+            claimantConfirmedAt: null,
+            completedAt: null,
+        }]);
+        mockHandoverUpdate.mockImplementationOnce(({ data }) => ({
+            id: handoverId,
+            claimId,
+            ...data,
+        }));
+        mockAuditLogCreate.mockRejectedValue(new Error('Audit insert failed'));
+
+        await expect(
+            handoversService.confirmAsClaimant(claimantId, claimId),
+        ).rejects.toThrow('Audit insert failed');
         expect(mockCreateNotification).not.toHaveBeenCalled();
         expect(mockPublishNotification).not.toHaveBeenCalled();
     });
