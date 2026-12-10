@@ -1,6 +1,7 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
 export const API_SOCKET_URL = new URL(API_BASE_URL).origin;
+export const AUTH_REQUEST_TIMEOUT_MS = 10_000;
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<boolean> | null = null;
@@ -15,12 +16,15 @@ export interface User {
 }
 
 export class ApiError extends Error {
+  status: number;
+
   constructor(
     message: string,
-    public status: number,
+    status: number,
   ) {
     super(message);
     this.name = 'ApiError';
+    this.status = status;
   }
 }
 
@@ -36,34 +40,43 @@ export async function refreshAccessToken(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-      });
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS),
+    });
 
-      if (!response.ok) {
-        accessToken = null;
-        return false;
-      }
-
-      const data = await response.json();
-
-      if (!data.accessToken) {
-        accessToken = null;
-        return false;
-      }
-
-      accessToken = data.accessToken;
-      return true;
-    } catch {
+    if (response.status === 401 || response.status === 403) {
       accessToken = null;
       return false;
     }
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      const message =
+        data?.message ?? data?.error ?? 'Sesi gagal diperiksa. Coba lagi.';
+      throw new ApiError(
+        Array.isArray(message) ? message.join(', ') : message,
+        response.status,
+      );
+    }
+
+    const data = await response.json();
+
+    if (typeof data?.accessToken !== 'string' || !data.accessToken) {
+      accessToken = null;
+      return false;
+    }
+
+    accessToken = data.accessToken;
+    return true;
   })();
 
   try {
     return await refreshPromise;
+  } catch (error) {
+    accessToken = null;
+    throw error;
   } finally {
     refreshPromise = null;
   }
@@ -231,7 +244,11 @@ export interface ClaimMessage {
 }
 
 export type NotificationType =
-  'NEW_CLAIM' | 'CLAIM_APPROVED' | 'CLAIM_REJECTED' | 'NEW_MESSAGE';
+  | 'NEW_CLAIM'
+  | 'CLAIM_APPROVED'
+  | 'CLAIM_REJECTED'
+  | 'NEW_MESSAGE'
+  | 'HANDOVER_UPDATE';
 
 export interface NotificationItem {
   id: string;
@@ -261,6 +278,7 @@ export interface UserDashboard {
     type: 'REPORT' | 'CLAIM' | 'HANDOVER' | 'NOTIFICATION';
     title: string;
     description: string;
+    href: string;
     createdAt: string;
   }>;
 }

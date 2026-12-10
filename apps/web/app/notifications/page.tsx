@@ -12,23 +12,9 @@ import {
   markNotificationAsRead,
   type NotificationItem,
 } from '@/lib/api';
+import { notificationHref } from '@/lib/notification-routing';
 
 const PAGE_SIZE = 20;
-
-function notificationHref(notification: NotificationItem): string {
-  const data = notification.data;
-  if (
-    !data ||
-    typeof data !== 'object' ||
-    !('claimId' in data) ||
-    typeof data.claimId !== 'string'
-  ) {
-    return '/';
-  }
-  return notification.type === 'NEW_CLAIM'
-    ? `/claims/${encodeURIComponent(data.claimId)}`
-    : `/claims/${encodeURIComponent(data.claimId)}/messages`;
-}
 
 function formatNotificationDate(dateString: string): string {
   return new Intl.DateTimeFormat('id-ID', {

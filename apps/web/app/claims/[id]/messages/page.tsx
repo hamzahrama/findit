@@ -198,12 +198,23 @@ function ConversationContent({ claimId }: { claimId: string }) {
 
       refreshingToken = true;
       setConnectionStatus('connecting');
-      void refreshAccessToken().then((refreshed) => {
-        refreshingToken = false;
-        if (!active) return;
-        if (refreshed) socket.connect();
-        else setConnectionStatus('error');
-      });
+      void refreshAccessToken()
+        .then((refreshed) => {
+          refreshingToken = false;
+          if (!active) return;
+          if (refreshed) socket.connect();
+          else setConnectionStatus('error');
+        })
+        .catch((error: unknown) => {
+          refreshingToken = false;
+          if (!active) return;
+          setConnectionStatus('error');
+          setSyncError(
+            error instanceof Error
+              ? error.message
+              : 'Sesi tidak dapat diperbarui. Masuk kembali.',
+          );
+        });
     };
 
     socket.on('connect', handleConnect);

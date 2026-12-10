@@ -39,7 +39,7 @@ describe('DashboardService', () => {
             id: handoverId,
             status: 'COMPLETED',
             updatedAt: recentDate,
-            claim: { report: { title: 'Tas hitam' } },
+            claim: { id: claimId, report: { title: 'Tas hitam' } },
         }]);
         mockNotificationFindMany = vi.fn().mockResolvedValue([{
             id: 'notification-1',
@@ -93,6 +93,12 @@ describe('DashboardService', () => {
             expect.objectContaining({ where: { userId } }),
         );
         expect(result.recentActivity).toHaveLength(4);
+        expect(result.recentActivity.map((item) => item.href)).toEqual([
+            `/claims/${claimId}`,
+            `/claims/${claimId}`,
+            `/reports/my/${reportId}`,
+            '/notifications',
+        ]);
     });
 
     it('counts completed handovers only for the current claimant or report owner', async () => {

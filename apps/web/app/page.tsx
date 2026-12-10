@@ -10,6 +10,7 @@ import {
   type ReportType,
   type ReportStatus,
 } from '@/lib/api';
+import { getReportEmptyState } from '@/lib/report-empty-state';
 
 const CATEGORIES = [
   'Elektronik',
@@ -234,6 +235,7 @@ export default function HomePage() {
     selectedStatus ||
     page > 1,
   );
+  const emptyState = getReportEmptyState(hasActiveFilters);
 
   async function handleLogout() {
     await logout();
@@ -324,11 +326,11 @@ export default function HomePage() {
                 </>
               ) : (
                 <>
-                  <Link href="/register" className="nav-button px-7 py-3">
-                    Mulai sekarang →
-                  </Link>
-                  <Link href="/login" className="secondary-button px-7 py-3">
-                    Masuk akun
+                  <a href="#explore" className="primary-button max-w-52">
+                    Jelajahi laporan
+                  </a>
+                  <Link href="/register" className="secondary-button px-7 py-3">
+                    Buat laporan
                   </Link>
                 </>
               )}
@@ -372,8 +374,8 @@ export default function HomePage() {
 
         <div className="mt-8 grid gap-4 rounded-2xl border border-gray-200 bg-gray-50/70 p-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0 lg:col-span-2">
-            <label htmlFor="search-reports" className="sr-only">
-              Cari laporan
+            <label htmlFor="search-reports" className="form-label">
+              Kata kunci
             </label>
             <input
               id="search-reports"
@@ -388,39 +390,40 @@ export default function HomePage() {
             />
           </div>
 
-          <div
-            className="flex flex-wrap items-center gap-2 lg:col-span-2"
-            aria-label="Filter jenis laporan"
-          >
-            {[
-              { label: 'Semua', value: '' as const },
-              { label: 'Kehilangan', value: 'LOST' as const },
-              { label: 'Ditemukan', value: 'FOUND' as const },
-            ].map((option) => {
-              const active = selectedType === option.value;
-              return (
-                <button
-                  key={option.label}
-                  type="button"
-                  onClick={() => {
-                    setSelectedType(option.value);
-                    setPage(1);
-                  }}
-                  className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
-                    active
-                      ? 'bg-blue-600 text-white'
-                      : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-100'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
+          <fieldset className="min-w-0 lg:col-span-2">
+            <legend className="form-label">Jenis laporan</legend>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { label: 'Semua', value: '' as const },
+                { label: 'Kehilangan', value: 'LOST' as const },
+                { label: 'Ditemukan', value: 'FOUND' as const },
+              ].map((option) => {
+                const active = selectedType === option.value;
+                return (
+                  <button
+                    key={option.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSelectedType(option.value);
+                      setPage(1);
+                    }}
+                    className={`rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
+                      active
+                        ? 'bg-blue-600 text-white'
+                        : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <div className="min-w-0">
-            <label htmlFor="filter-category" className="sr-only">
-              Filter kategori
+            <label htmlFor="filter-category" className="form-label">
+              Kategori
             </label>
             <select
               id="filter-category"
@@ -441,8 +444,8 @@ export default function HomePage() {
           </div>
 
           <div className="min-w-0">
-            <label htmlFor="filter-location" className="sr-only">
-              Filter lokasi
+            <label htmlFor="filter-location" className="form-label">
+              Lokasi
             </label>
             <input
               id="filter-location"
@@ -458,8 +461,8 @@ export default function HomePage() {
           </div>
 
           <div className="min-w-0">
-            <label htmlFor="filter-date-from" className="sr-only">
-              Tanggal kejadian dari
+            <label htmlFor="filter-date-from" className="form-label">
+              Tanggal dari
             </label>
             <input
               id="filter-date-from"
@@ -475,8 +478,8 @@ export default function HomePage() {
           </div>
 
           <div className="min-w-0">
-            <label htmlFor="filter-date-to" className="sr-only">
-              Tanggal kejadian sampai
+            <label htmlFor="filter-date-to" className="form-label">
+              Tanggal sampai
             </label>
             <input
               id="filter-date-to"
@@ -492,8 +495,8 @@ export default function HomePage() {
           </div>
 
           <div className="min-w-0">
-            <label htmlFor="filter-status" className="sr-only">
-              Filter status laporan
+            <label htmlFor="filter-status" className="form-label">
+              Status
             </label>
             <select
               id="filter-status"
@@ -557,12 +560,28 @@ export default function HomePage() {
           </div>
         ) : reports.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-gray-200 bg-gray-50 p-10 text-center">
-            <p className="text-base font-semibold text-gray-900">
-              Belum ada laporan yang sesuai
+            <h3 className="text-base font-semibold text-gray-900">
+              {emptyState.title}
+            </h3>
+            <p className="mt-2 text-sm text-gray-600">
+              {emptyState.description}
             </p>
-            <p className="mt-2 text-sm text-gray-500">
-              Coba ubah kata kunci pencarian atau reset filter yang dipilih.
-            </p>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="secondary-button mt-5"
+              >
+                Reset filter
+              </button>
+            ) : (
+              <Link
+                href={user ? '/reports/new' : '/register'}
+                className="primary-button mt-5 max-w-56"
+              >
+                Buat laporan
+              </Link>
+            )}
           </div>
         ) : (
           <>

@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import {
+  AUTH_REQUEST_TIMEOUT_MS,
   apiRequest,
   refreshAccessToken,
   setAccessToken,
@@ -40,6 +41,9 @@ export function AuthProvider({
 }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionError, setSessionError] = useState(false);
+  const [sessionRetry, setSessionRetry] = useState(0);
+
   useEffect(() => {
     let active = true;
 
@@ -47,22 +51,30 @@ export function AuthProvider({
       try {
         const refreshed = await refreshAccessToken();
 
-        if (!refreshed) return;
+        if (!refreshed) {
+          if (active) {
+            setUser(null);
+            setSessionError(false);
+          }
+          return;
+        }
 
         const profile = await apiRequest<User>(
           '/auth/me',
-          {},
+          { signal: AbortSignal.timeout(AUTH_REQUEST_TIMEOUT_MS) },
           false,
         );
 
         if (active) {
           setUser(profile);
+          setSessionError(false);
         }
       } catch {
         setAccessToken(null);
 
         if (active) {
           setUser(null);
+          setSessionError(true);
         }
       } finally {
         if (active) {
@@ -76,8 +88,7 @@ export function AuthProvider({
     return () => {
       active = false;
     };
-  }, []);
-
+  }, [sessionRetry]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -92,6 +103,7 @@ export function AuthProvider({
 
       setAccessToken(result.accessToken);
       setUser(result.user);
+      setSessionError(false);
     },
     [],
   );
@@ -106,6 +118,7 @@ export function AuthProvider({
         },
         false,
       );
+      setSessionError(false);
     },
     [],
   );
@@ -120,14 +133,40 @@ export function AuthProvider({
     } finally {
       setAccessToken(null);
       setUser(null);
+      setSessionError(false);
     }
   }, []);
+
+  function retrySessionCheck() {
+    setSessionError(false);
+    setIsLoading(true);
+    setSessionRetry((current) => current + 1);
+  }
 
   return (
     <AuthContext.Provider
       value={{ user, isLoading, login, register, logout }}
     >
-      {children}
+      <>
+        {sessionError && (
+          <div
+            className="fixed inset-x-4 top-4 z-[100] mx-auto flex max-w-xl items-center justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg"
+            role="alert"
+          >
+            <span>
+              Sesi tidak dapat diperiksa. Periksa koneksi lalu coba lagi.
+            </span>
+            <button
+              type="button"
+              onClick={retrySessionCheck}
+              className="shrink-0 font-semibold underline underline-offset-2"
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
+        {children}
+      </>
     </AuthContext.Provider>
   );
 }

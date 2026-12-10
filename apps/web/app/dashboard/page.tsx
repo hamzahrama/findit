@@ -198,7 +198,12 @@ export default function DashboardPage() {
                     >
                       <div className="min-w-0">
                         <h3 className="font-semibold text-gray-900">
-                          {activity.title}
+                          <Link
+                            href={activity.href}
+                            className="rounded-sm hover:text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                          >
+                            {activity.title}
+                          </Link>
                         </h3>
                         <p className="mt-1 break-words text-sm text-gray-600">
                           {activity.description}

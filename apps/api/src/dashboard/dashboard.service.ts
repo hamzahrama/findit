@@ -23,6 +23,7 @@ export interface DashboardActivity {
     type: 'REPORT' | 'CLAIM' | 'HANDOVER' | 'NOTIFICATION';
     title: string;
     description: string;
+    href: string;
     createdAt: Date;
 }
 
@@ -92,6 +93,7 @@ export class DashboardService {
                     updatedAt: true,
                     claim: {
                         select: {
+                            id: true,
                             report: { select: { title: true } },
                         },
                     },
@@ -116,6 +118,7 @@ export class DashboardService {
                 type: 'REPORT' as const,
                 title: 'Laporan dibuat',
                 description: report.title,
+                href: `/reports/my/${report.id}`,
                 createdAt: report.createdAt,
             })),
             ...claims.map((claim) => ({
@@ -123,6 +126,7 @@ export class DashboardService {
                 type: 'CLAIM' as const,
                 title: claimStatusTitle[claim.status],
                 description: claim.report.title,
+                href: `/claims/${claim.id}`,
                 createdAt: claim.updatedAt,
             })),
             ...handovers.map((handover) => ({
@@ -130,6 +134,7 @@ export class DashboardService {
                 type: 'HANDOVER' as const,
                 title: handoverStatusTitle[handover.status],
                 description: handover.claim.report.title,
+                href: `/claims/${handover.claim.id}`,
                 createdAt: handover.updatedAt,
             })),
             ...notifications.map((notification) => ({
@@ -137,6 +142,7 @@ export class DashboardService {
                 type: 'NOTIFICATION' as const,
                 title: notification.title,
                 description: notification.body,
+                href: '/notifications',
                 createdAt: notification.createdAt,
             })),
         ];

@@ -120,12 +120,23 @@ export function NotificationsProvider({
 
       refreshingToken = true;
       setConnectionState({ userId: user.id, status: 'connecting' });
-      void refreshAccessToken().then((refreshed) => {
-        refreshingToken = false;
-        if (!active) return;
-        if (refreshed) socket.connect();
-        else setConnectionState({ userId: user.id, status: 'error' });
-      });
+      void refreshAccessToken()
+        .then((refreshed) => {
+          refreshingToken = false;
+          if (!active) return;
+          if (refreshed) socket.connect();
+          else setConnectionState({ userId: user.id, status: 'error' });
+        })
+        .catch((error: unknown) => {
+          refreshingToken = false;
+          if (!active) return;
+          setConnectionState({ userId: user.id, status: 'error' });
+          setSyncError(
+            error instanceof Error
+              ? error.message
+              : 'Sesi tidak dapat diperbarui. Masuk kembali.',
+          );
+        });
     };
 
     socket.on('connect', handleConnect);
