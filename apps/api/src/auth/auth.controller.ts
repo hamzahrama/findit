@@ -15,6 +15,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
+import { AuthRateLimitGuard } from './auth-rate-limit.guard.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ApiBearerAuth } from '@nestjs/swagger';
@@ -62,12 +63,14 @@ export class AuthController {
     }
 
     @Post('register')
+    @UseGuards(AuthRateLimitGuard)
     @ApiOperation({ summary: 'Register a new user' })
     register(@Body() dto: RegisterDto) {
         return this.auth.register(dto);
     }
 
     @Post('login')
+    @UseGuards(AuthRateLimitGuard)
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Login and receive access token' })
     async login(
@@ -85,6 +88,7 @@ export class AuthController {
     }
 
     @Post('refresh')
+    @UseGuards(AuthRateLimitGuard)
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Rotate refresh token' })
     async refresh(

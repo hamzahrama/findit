@@ -520,22 +520,23 @@ Deliverable: Smart matching sederhana selesai.
 Catatan validasi: API tests (102), lint, build, frontend lint, regression tests (7), dan build lolos. Panggilan Prisma upsert diuji melalui mock; persistence PostgreSQL end-to-end belum diverifikasi.
 Day 26 — Security Testing
 Tugas:
-- [ ] Menguji autentikasi.
-- [ ] Menguji JWT expiration.
-- [ ] Menguji refresh token rotation.
-- [ ] Menguji otorisasi pemilik laporan.
-- [ ] Menguji otorisasi klaim.
-- [ ] Menguji akses admin.
-- [ ] Menguji akses pesan.
-- [ ] Menguji validasi upload.
-- [ ] Menguji rate limiting.
-- [ ] Memastikan secret tidak terekspos.
+- [x] Menguji autentikasi.
+- [x] Menguji JWT expiration.
+- [x] Menguji refresh token rotation.
+- [x] Menguji otorisasi pemilik laporan.
+- [x] Menguji otorisasi klaim.
+- [x] Menguji akses admin.
+- [x] Menguji akses pesan.
+- [x] Menguji validasi upload.
+- [x] Menguji rate limiting.
+- [x] Memastikan secret tidak terekspos.
 Acceptance Criteria:
-- [ ] User tidak bisa mengakses data privat orang lain.
-- [ ] Endpoint sensitif terlindungi.
-- [ ] File berbahaya ditolak.
-- [ ] Tidak ada secret dalam repository.
+- [x] User tidak bisa mengakses data privat orang lain.
+- [x] Endpoint sensitif terlindungi.
+- [x] File berbahaya ditolak.
+- [x] Tidak ada secret dalam repository.
 Deliverable: Security testing MVP selesai.
+Catatan validasi: 122 API tests, lint, build, dan scan pola credential umum lolos. Rate limit login/registrasi/refresh berjalan in-memory per proses; deployment multi-instance memerlukan shared store. Scan pola umum bukan audit forensik seluruh histori Git.
 Day 27 — UI/UX Polish & Responsive
 Tugas:
 - [ ] Memeriksa seluruh halaman desktop.
