@@ -11,7 +11,7 @@ export function NotificationBell() {
       href="/notifications"
       aria-label={`Notifikasi, ${unreadCount} belum dibaca`}
       title="Notifikasi"
-      className="relative grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 text-gray-700 transition hover:bg-gray-50"
+      className="relative grid size-10 shrink-0 place-items-center rounded-lg border border-gray-200 text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
     >
       <svg
         aria-hidden="true"

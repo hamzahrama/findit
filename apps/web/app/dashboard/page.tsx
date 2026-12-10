@@ -96,7 +96,10 @@ export default function DashboardPage() {
             <Link href="/reports/my" className="secondary-button px-3 sm:px-4">
               Laporan saya
             </Link>
-            <Link href="/" className="secondary-button px-3 sm:px-4">
+            <Link
+              href="/"
+              className="secondary-button hidden px-3 sm:inline-flex sm:px-4"
+            >
               Jelajahi
             </Link>
           </nav>

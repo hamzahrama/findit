@@ -268,7 +268,8 @@ export default function HomePage() {
                   </Link>
                 )}
                 <Link href="/reports/new" className="nav-button px-3 sm:px-5">
-                  Buat laporan
+                  <span className="sm:hidden">Lapor</span>
+                  <span className="hidden sm:inline">Buat laporan</span>
                 </Link>
                 <Link
                   href="/reports/my"
