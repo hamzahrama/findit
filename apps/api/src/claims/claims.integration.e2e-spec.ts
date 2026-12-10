@@ -11,9 +11,12 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { ClaimsService } from './claims.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsGateway } from '../notifications/notifications.gateway.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 describe('ClaimsService PostgreSQL integration', () => {
     const ownerId = randomUUID();
@@ -41,6 +44,7 @@ describe('ClaimsService PostgreSQL integration', () => {
 
     let prisma: PrismaService;
     let claimsService: ClaimsService;
+    let publishToUser: ReturnType<typeof vi.fn>;
 
     async function createReport(
         id: string,
@@ -93,7 +97,12 @@ describe('ClaimsService PostgreSQL integration', () => {
     beforeAll(async () => {
         prisma = new PrismaService();
         await prisma.$connect();
-        claimsService = new ClaimsService(prisma);
+        publishToUser = vi.fn();
+        const notifications = new NotificationsService(
+            prisma,
+            { publishToUser } as unknown as NotificationsGateway,
+        );
+        claimsService = new ClaimsService(prisma, notifications);
 
         try {
             await prisma.$transaction(async (transaction) => {
@@ -181,6 +190,28 @@ describe('ClaimsService PostgreSQL integration', () => {
             where: { reportId: reportIds.active, claimantId },
         });
         expect(count).toBe(1);
+        expect(
+            await prisma.notification.count({
+                where: {
+                    userId: ownerId,
+                    type: 'NEW_CLAIM',
+                    data: { path: ['claimId'], equals: claim.id },
+                },
+            }),
+        ).toBe(1);
+        expect(
+            await prisma.notification.count({
+                where: {
+                    userId: claimantId,
+                    type: 'NEW_CLAIM',
+                    data: { path: ['claimId'], equals: claim.id },
+                },
+            }),
+        ).toBe(0);
+        expect(publishToUser).toHaveBeenCalledWith(
+            ownerId,
+            expect.objectContaining({ type: 'NEW_CLAIM' }),
+        );
     });
 
     it('rejects a claim for a closed report', async () => {
@@ -288,9 +319,27 @@ describe('ClaimsService PostgreSQL integration', () => {
         await expect(
             claimsService.approve(ownerId, claim.id),
         ).resolves.toEqual({ id: claim.id, status: 'APPROVED' });
+        expect(
+            await prisma.notification.count({
+                where: {
+                    userId: claimantId,
+                    type: 'CLAIM_APPROVED',
+                    data: { path: ['claimId'], equals: claim.id },
+                },
+            }),
+        ).toBe(1);
         await expect(
             claimsService.approve(ownerId, claim.id),
         ).rejects.toThrow(ConflictException);
+        expect(
+            await prisma.notification.count({
+                where: {
+                    userId: claimantId,
+                    type: 'CLAIM_APPROVED',
+                    data: { path: ['claimId'], equals: claim.id },
+                },
+            }),
+        ).toBe(1);
     });
 
     it('serializes competing approvals and leaves other claims pending', async () => {
@@ -338,6 +387,16 @@ describe('ClaimsService PostgreSQL integration', () => {
         );
         expect(claimantView.status).toBe('REJECTED');
         expect(claimantView.rejectionReason).toBe(
+            'Ownership evidence did not match.',
+        );
+        const rejectionNotice = await prisma.notification.findFirstOrThrow({
+            where: {
+                userId: claimantId,
+                type: 'CLAIM_REJECTED',
+                data: { path: ['claimId'], equals: claim.id },
+            },
+        });
+        expect(rejectionNotice.body).not.toContain(
             'Ownership evidence did not match.',
         );
     });

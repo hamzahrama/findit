@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { ClaimsService } from './claims.service.js';
 
 describe('ClaimsService.create', () => {
@@ -20,6 +21,8 @@ describe('ClaimsService.create', () => {
     let mockClaimFindUnique: ReturnType<typeof vi.fn>;
     let mockClaimCreate: ReturnType<typeof vi.fn>;
     let mockTransaction: ReturnType<typeof vi.fn>;
+    let mockCreateNotification: ReturnType<typeof vi.fn>;
+    let mockPublishNotification: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         mockReportQuery = vi.fn().mockResolvedValue([{
@@ -36,6 +39,11 @@ describe('ClaimsService.create', () => {
             description: dto.description,
             status: 'PENDING',
         });
+        mockCreateNotification = vi.fn().mockResolvedValue({
+            id: 'notification-1',
+            userId: ownerId,
+        });
+        mockPublishNotification = vi.fn();
 
         const transaction = {
             $queryRaw: mockReportQuery,
@@ -49,9 +57,13 @@ describe('ClaimsService.create', () => {
                 callback(transaction),
         );
 
-        claimsService = new ClaimsService({
-            $transaction: mockTransaction,
-        } as unknown as PrismaService);
+        claimsService = new ClaimsService(
+            { $transaction: mockTransaction } as unknown as PrismaService,
+            {
+                createInTransaction: mockCreateNotification,
+                publish: mockPublishNotification,
+            } as unknown as NotificationsService,
+        );
     });
 
     it('creates a pending claim with claimant identity from the caller', async () => {
@@ -90,6 +102,18 @@ describe('ClaimsService.create', () => {
             }),
         );
         expect(result.status).toBe('PENDING');
+        expect(mockCreateNotification).toHaveBeenCalledWith(
+            expect.objectContaining({ claim: expect.any(Object) }),
+            expect.objectContaining({
+                userId: ownerId,
+                type: 'NEW_CLAIM',
+                data: { claimId: 'claim-1', reportId },
+            }),
+        );
+        expect(mockCreateNotification.mock.invocationCallOrder[0]).toBeGreaterThan(
+            mockClaimCreate.mock.invocationCallOrder[0],
+        );
+        expect(mockPublishNotification).toHaveBeenCalledTimes(1);
     });
 
     it('rejects a claim when the report does not exist or is deleted', async () => {
@@ -99,6 +123,7 @@ describe('ClaimsService.create', () => {
             claimsService.create(claimantId, reportId, dto),
         ).rejects.toThrow(NotFoundException);
         expect(mockClaimCreate).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('rejects a blank claim description after trimming', async () => {
@@ -108,6 +133,7 @@ describe('ClaimsService.create', () => {
             }),
         ).rejects.toThrow(BadRequestException);
         expect(mockReportQuery).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('rejects claiming an owned report', async () => {

@@ -43,6 +43,19 @@ cd apps/api
 pnpm start:dev
 ```
 
+## Serah terima barang
+
+Persetujuan klaim membuat proses serah terima berstatus `PENDING`.
+Pemilik laporan dan pengklaim dapat melihat status melalui
+`GET /api/v1/claims/:claimId/handover`, lalu memberi konfirmasi masing-masing:
+
+- `PATCH /api/v1/claims/:claimId/handover/owner-confirmation`
+- `PATCH /api/v1/claims/:claimId/handover/claimant-confirmation`
+
+Identitas pihak ditentukan dari JWT. Laporan baru menjadi `RESOLVED` setelah
+kedua pihak mengonfirmasi dalam transaksi yang sama dengan pembaruan status
+serah terima. Pembaruan dikirim sebagai notifikasi kepada kedua pihak.
+
 ## Local URLs
 
 - Frontend: http://localhost:3000

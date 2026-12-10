@@ -3,7 +3,9 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
+import { NotificationType } from '../generated/prisma/client.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateMessageDto } from './dto/create-message.dto.js';
 
@@ -16,7 +18,10 @@ interface ClaimParticipantRecord {
 
 @Injectable()
 export class MessagesService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly notifications: NotificationsService,
+    ) {}
 
     async assertConversationParticipant(userId: string, claimId: string) {
         await this.findParticipantClaim(this.prisma, userId, claimId);
@@ -72,10 +77,13 @@ export class MessagesService {
             throw new BadRequestException('Message content must not be empty');
         }
 
-        return this.prisma.$transaction(async (transaction) => {
-            await this.findParticipantClaim(transaction, userId, claimId);
-
-            return transaction.message.create({
+        const result = await this.prisma.$transaction(async (transaction) => {
+            const claim = await this.findParticipantClaim(
+                transaction,
+                userId,
+                claimId,
+            );
+            const message = await transaction.message.create({
                 data: {
                     claimId,
                     senderId: userId,
@@ -90,6 +98,26 @@ export class MessagesService {
                     },
                 },
             });
+
+            const recipientId =
+                claim.claimantId === userId
+                    ? claim.report.userId
+                    : claim.claimantId;
+            const notification = await this.notifications.createInTransaction(
+                transaction,
+                {
+                    userId: recipientId,
+                    type: NotificationType.NEW_MESSAGE,
+                    title: 'Pesan baru',
+                    body: 'Anda menerima pesan baru dalam percakapan klaim.',
+                    data: { claimId },
+                },
+            );
+
+            return { message, notification };
         });
+
+        this.notifications.publish(result.notification);
+        return result.message;
     }
 }

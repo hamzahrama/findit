@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import {
   createReport,
@@ -22,6 +22,11 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGE_COUNT = 5;
 
+interface SelectedImage {
+  file: File;
+  previewUrl: string;
+}
+
 export default function CreateReportPage() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
@@ -32,11 +37,20 @@ export default function CreateReportPage() {
   const [category, setCategory] = useState('');
   const [location, setLocation] = useState('');
   const [eventDate, setEventDate] = useState('');
-  const [images, setImages] = useState<File[]>([]);
+  const [images, setImages] = useState<SelectedImage[]>([]);
+  const previewUrls = useRef(new Set<string>());
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [progress, setProgress] = useState('');
   const [createdReportId, setCreatedReportId] = useState('');
+
+  useEffect(
+    () => () => {
+      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -69,7 +83,12 @@ export default function CreateReportPage() {
     }
 
     setError('');
-    setImages((current) => [...current, ...selected]);
+    const previews = selected.map((file) => {
+      const previewUrl = URL.createObjectURL(file);
+      previewUrls.current.add(previewUrl);
+      return { file, previewUrl };
+    });
+    setImages((current) => [...current, ...previews]);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -98,7 +117,7 @@ export default function CreateReportPage() {
       const uploadedImages = [];
       for (let index = 0; index < images.length; index += 1) {
         setProgress(`Mengunggah gambar ${index + 1} dari ${images.length}...`);
-        uploadedImages.push(await uploadReportImage(images[index]));
+        uploadedImages.push(await uploadReportImage(images[index].file));
       }
 
       setProgress('Menyimpan laporan...');
@@ -112,6 +131,9 @@ export default function CreateReportPage() {
         images: uploadedImages,
       });
 
+      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
+      setImages([]);
       setCreatedReportId(report.id);
     } catch (err) {
       setError(
@@ -331,27 +353,47 @@ export default function CreateReportPage() {
                     className="block w-full text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2.5 file:font-semibold file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
                   />
                   {images.length > 0 && (
-                    <ul className="mt-3 space-y-2" aria-label="Foto terpilih">
-                      {images.map((image, index) => (
+                    <ul
+                      className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3"
+                      aria-label="Pratinjau foto terpilih"
+                    >
+                      {images.map((image) => (
                         <li
-                          key={`${image.name}-${image.lastModified}-${index}`}
-                          className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm"
+                          key={image.previewUrl}
+                          className="overflow-hidden rounded-xl border border-gray-200 bg-white"
                         >
-                          <span className="min-w-0 truncate text-gray-700">
-                            {image.name}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setImages((current) =>
-                                current.filter((_, itemIndex) => itemIndex !== index),
-                              )
-                            }
-                            className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-blue-600"
-                            aria-label={`Hapus ${image.name}`}
-                          >
-                            Hapus
-                          </button>
+                          <div className="relative aspect-square bg-gray-100">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={image.previewUrl}
+                              alt={`Pratinjau ${image.file.name}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-2 p-2.5">
+                            <span
+                              className="min-w-0 truncate text-xs text-gray-600"
+                              title={image.file.name}
+                            >
+                              {image.file.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                URL.revokeObjectURL(image.previewUrl);
+                                previewUrls.current.delete(image.previewUrl);
+                                setImages((current) =>
+                                  current.filter(
+                                    (item) => item.previewUrl !== image.previewUrl,
+                                  ),
+                                );
+                              }}
+                              className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                              aria-label={`Hapus foto ${image.file.name}`}
+                            >
+                              Hapus
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>

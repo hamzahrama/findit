@@ -1,8 +1,10 @@
 import 'dotenv/config';
 import { NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsGateway } from '../notifications/notifications.gateway.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { MessagesService } from './messages.service.js';
 
 describe('MessagesService PostgreSQL integration', () => {
@@ -14,6 +16,7 @@ describe('MessagesService PostgreSQL integration', () => {
 
     let prisma: PrismaService;
     let service: MessagesService;
+    let publishToUser: ReturnType<typeof vi.fn>;
 
     async function cleanupFixtures() {
         await prisma.$transaction(async (transaction) => {
@@ -31,7 +34,12 @@ describe('MessagesService PostgreSQL integration', () => {
     beforeAll(async () => {
         prisma = new PrismaService();
         await prisma.$connect();
-        service = new MessagesService(prisma);
+        publishToUser = vi.fn();
+        const notifications = new NotificationsService(
+            prisma,
+            { publishToUser } as unknown as NotificationsGateway,
+        );
+        service = new MessagesService(prisma, notifications);
 
         try {
             await prisma.user.createMany({
@@ -93,6 +101,11 @@ describe('MessagesService PostgreSQL integration', () => {
                     where: { id: { in: [ownerId, claimantId, outsiderId] } },
                 }),
             ).toBe(0);
+            expect(
+                await prisma.notification.count({
+                    where: { userId: { in: [ownerId, claimantId, outsiderId] } },
+                }),
+            ).toBe(0);
         } finally {
             await prisma.$disconnect();
         }
@@ -117,6 +130,29 @@ describe('MessagesService PostgreSQL integration', () => {
         expect(claimantMessages[0].id).toBe(sent.id);
         expect(claimantMessages[0]).not.toHaveProperty('email');
         expect(claimantMessages[0].sender).not.toHaveProperty('email');
+        expect(
+            await prisma.notification.count({
+                where: {
+                    userId: ownerId,
+                    type: 'NEW_MESSAGE',
+                    data: { path: ['claimId'], equals: claimId },
+                },
+            }),
+        ).toBe(1);
+        expect(
+            await prisma.notification.count({
+                where: {
+                    userId: claimantId,
+                    type: 'NEW_MESSAGE',
+                    data: { path: ['claimId'], equals: claimId },
+                },
+            }),
+        ).toBe(0);
+        expect(publishToUser).toHaveBeenCalledTimes(1);
+        expect(publishToUser).toHaveBeenCalledWith(
+            ownerId,
+            expect.objectContaining({ type: 'NEW_MESSAGE' }),
+        );
     });
 
     it('denies list and send access to users outside the claim', async () => {
@@ -131,6 +167,7 @@ describe('MessagesService PostgreSQL integration', () => {
         ).rejects.toThrow(NotFoundException);
 
         expect(await prisma.message.count({ where: { claimId } })).toBe(1);
+        expect(await prisma.notification.count({ where: { data: { path: ['claimId'], equals: claimId } } })).toBe(1);
     });
 
     it('persists concurrent messages without overwriting either message', async () => {
@@ -148,5 +185,13 @@ describe('MessagesService PostgreSQL integration', () => {
             expect.arrayContaining([first.id, second.id]),
         );
         expect(messages).toHaveLength(3);
+        expect(
+            await prisma.notification.count({
+                where: {
+                    type: 'NEW_MESSAGE',
+                    data: { path: ['claimId'], equals: claimId },
+                },
+            }),
+        ).toBe(3);
     });
 });

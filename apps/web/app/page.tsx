@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { NotificationBell } from '@/components/notification-bell';
 import {
   fetchReports,
   type ReportItem,
   type ReportType,
+  type ReportStatus,
 } from '@/lib/api';
 
 const CATEGORIES = [
@@ -32,6 +34,19 @@ function formatDate(dateString: string): string {
   }
 }
 
+function isDateInputValue(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isReportStatus(value: string | null): value is ReportStatus {
+  return value === 'ACTIVE' || value === 'RESOLVED' || value === 'CLOSED';
+}
+
 export default function HomePage() {
   const { user, isLoading, logout } = useAuth();
 
@@ -39,7 +54,13 @@ export default function HomePage() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedType, setSelectedType] = useState<ReportType | ''>('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState('');
+  const [debouncedLocation, setDebouncedLocation] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState<ReportStatus | ''>('');
   const [page, setPage] = useState(1);
+  const [urlInitialized, setUrlInitialized] = useState(false);
 
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -49,15 +70,72 @@ export default function HomePage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    const applyUrlFilters = () => {
+      const params = new URLSearchParams(window.location.search);
+      const query = params.get('q') ?? '';
+      const type = params.get('type');
+      const status = params.get('status');
+      const dateFromParam = params.get('dateFrom');
+      const dateToParam = params.get('dateTo');
+      let nextDateFrom = isDateInputValue(dateFromParam)
+        ? dateFromParam
+        : '';
+      let nextDateTo = isDateInputValue(dateToParam)
+        ? dateToParam
+        : '';
+
+      if (nextDateFrom && nextDateTo && nextDateFrom > nextDateTo) {
+        nextDateFrom = '';
+        nextDateTo = '';
+      }
+
+      setSearchInput(query);
+      setDebouncedQuery(query.trim());
+      setSelectedType(type === 'LOST' || type === 'FOUND' ? type : '');
+      setSelectedCategory(params.get('category') ?? '');
+      setSelectedLocation(params.get('location') ?? '');
+      setDebouncedLocation(params.get('location') ?? '');
+      setDateFrom(nextDateFrom);
+      setDateTo(nextDateTo);
+      setSelectedStatus(isReportStatus(status) ? status : '');
+
+      const requestedPage = Number(params.get('page'));
+      setPage(
+        Number.isSafeInteger(requestedPage) && requestedPage > 0
+          ? requestedPage
+          : 1,
+      );
+      setUrlInitialized(true);
+    };
+
+    applyUrlFilters();
+    window.addEventListener('popstate', applyUrlFilters);
+    return () => window.removeEventListener('popstate', applyUrlFilters);
+  }, []);
+
+  useEffect(() => {
+    if (!urlInitialized) return;
+
     const timer = setTimeout(() => {
       setDebouncedQuery(searchInput);
-      setPage(1);
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, urlInitialized]);
 
   useEffect(() => {
+    if (!urlInitialized) return;
+
+    const timer = setTimeout(() => {
+      setDebouncedLocation(selectedLocation);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [selectedLocation, urlInitialized]);
+
+  useEffect(() => {
+    if (!urlInitialized) return;
+
     const controller = new AbortController();
 
     fetchReports(
@@ -65,6 +143,10 @@ export default function HomePage() {
         q: debouncedQuery,
         type: selectedType,
         category: selectedCategory,
+        location: debouncedLocation,
+        dateFrom,
+        dateTo,
+        status: selectedStatus,
         page,
         limit: PAGE_LIMIT,
       },
@@ -90,15 +172,70 @@ export default function HomePage() {
       });
 
     return () => controller.abort();
-  }, [debouncedQuery, selectedType, selectedCategory, page, reloadKey]);
+  }, [
+    debouncedQuery,
+    selectedType,
+    selectedCategory,
+    debouncedLocation,
+    dateFrom,
+    dateTo,
+    selectedStatus,
+    page,
+    reloadKey,
+    urlInitialized,
+  ]);
+
+  useEffect(() => {
+    if (!urlInitialized) return;
+
+    const params = new URLSearchParams();
+    if (debouncedQuery.trim()) params.set('q', debouncedQuery.trim());
+    if (selectedType) params.set('type', selectedType);
+    if (selectedCategory.trim()) params.set('category', selectedCategory.trim());
+    if (debouncedLocation.trim()) params.set('location', debouncedLocation.trim());
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
+    if (selectedStatus) params.set('status', selectedStatus);
+    if (page > 1) params.set('page', String(page));
+
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', nextUrl);
+  }, [
+    debouncedQuery,
+    selectedType,
+    selectedCategory,
+    debouncedLocation,
+    dateFrom,
+    dateTo,
+    selectedStatus,
+    page,
+    urlInitialized,
+  ]);
 
   function handleResetFilters() {
     setSearchInput('');
     setDebouncedQuery('');
     setSelectedType('');
     setSelectedCategory('');
+    setSelectedLocation('');
+    setDebouncedLocation('');
+    setDateFrom('');
+    setDateTo('');
+    setSelectedStatus('');
     setPage(1);
   }
+
+  const hasActiveFilters = Boolean(
+    searchInput.trim() ||
+      selectedType ||
+      selectedCategory ||
+      selectedLocation.trim() ||
+      dateFrom ||
+      dateTo ||
+      selectedStatus ||
+      page > 1,
+  );
 
   async function handleLogout() {
     await logout();
@@ -113,7 +250,7 @@ export default function HomePage() {
             FindIt
           </Link>
 
-          <nav className="flex items-center gap-3">
+          <nav className="flex items-center gap-2 sm:gap-3">
             {isLoading ? (
               <span className="text-sm text-gray-400">Memuat...</span>
             ) : user ? (
@@ -121,15 +258,22 @@ export default function HomePage() {
                 <span className="hidden text-sm text-gray-600 sm:inline">
                   Halo, {user.name}
                 </span>
-                <Link href="/reports/new" className="nav-button">
+                <NotificationBell />
+                <Link
+                  href="/reports/new"
+                  className="nav-button px-3 sm:px-5"
+                >
                   Buat laporan
                 </Link>
-                <Link href="/reports/my" className="secondary-button">
+                <Link
+                  href="/reports/my"
+                  className="secondary-button hidden sm:inline-flex"
+                >
                   Laporan saya
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className="secondary-button"
+                  className="secondary-button px-2 sm:px-4"
                 >
                   Keluar
                 </button>
@@ -224,8 +368,8 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-gray-200 bg-gray-50/70 p-4 md:flex-row md:items-center">
-          <div className="flex-1">
+        <div className="mt-8 grid gap-4 rounded-2xl border border-gray-200 bg-gray-50/70 p-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="min-w-0 lg:col-span-2">
             <label htmlFor="search-reports" className="sr-only">
               Cari laporan
             </label>
@@ -233,13 +377,19 @@ export default function HomePage() {
               id="search-reports"
               type="search"
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                setPage(1);
+              }}
               placeholder="Cari judul, deskripsi, atau lokasi..."
               className="form-input"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="flex flex-wrap items-center gap-2 lg:col-span-2"
+            aria-label="Filter jenis laporan"
+          >
             {[
               { label: 'Semua', value: '' as const },
               { label: 'Kehilangan', value: 'LOST' as const },
@@ -266,7 +416,7 @@ export default function HomePage() {
             })}
           </div>
 
-          <div className="w-full md:w-52">
+          <div className="min-w-0">
             <label htmlFor="filter-category" className="sr-only">
               Filter kategori
             </label>
@@ -287,6 +437,90 @@ export default function HomePage() {
               ))}
             </select>
           </div>
+
+          <div className="min-w-0">
+            <label htmlFor="filter-location" className="sr-only">
+              Filter lokasi
+            </label>
+            <input
+              id="filter-location"
+              type="search"
+              value={selectedLocation}
+              onChange={(event) => {
+                setSelectedLocation(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Filter lokasi"
+              className="form-input"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <label htmlFor="filter-date-from" className="sr-only">
+              Tanggal kejadian dari
+            </label>
+            <input
+              id="filter-date-from"
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(event) => {
+                setDateFrom(event.target.value);
+                setPage(1);
+              }}
+              className="form-input"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <label htmlFor="filter-date-to" className="sr-only">
+              Tanggal kejadian sampai
+            </label>
+            <input
+              id="filter-date-to"
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(event) => {
+                setDateTo(event.target.value);
+                setPage(1);
+              }}
+              className="form-input"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <label htmlFor="filter-status" className="sr-only">
+              Filter status laporan
+            </label>
+            <select
+              id="filter-status"
+              value={selectedStatus}
+              onChange={(event) => {
+                const status = event.target.value;
+                setSelectedStatus(isReportStatus(status) ? status : '');
+                setPage(1);
+              }}
+              className="form-input"
+            >
+              <option value="">Status aktif (default)</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="RESOLVED">Selesai</option>
+              <option value="CLOSED">Ditutup</option>
+            </select>
+          </div>
+
+          {hasActiveFilters && (
+            <div className="flex items-center lg:col-span-4 lg:justify-end">
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="secondary-button"
+              >
+                Reset filter
+              </button>
+            </div>
+          )}
         </div>
 
         {loadingReports ? (
@@ -327,15 +561,6 @@ export default function HomePage() {
             <p className="mt-2 text-sm text-gray-500">
               Coba ubah kata kunci pencarian atau reset filter yang dipilih.
             </p>
-            {(debouncedQuery || selectedType || selectedCategory) && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="secondary-button mt-5"
-              >
-                Reset filter
-              </button>
-            )}
           </div>
         ) : (
           <>

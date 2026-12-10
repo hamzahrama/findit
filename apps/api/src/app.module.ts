@@ -7,9 +7,19 @@ import { AuthModule } from './auth/auth.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { ClaimsModule } from './claims/claims.module.js';
 import { MessagesModule } from './messages/messages.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { HandoversModule } from './handovers/handovers.module.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule, ReportsModule, ClaimsModule, MessagesModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    ReportsModule,
+    ClaimsModule,
+    MessagesModule,
+    NotificationsModule,
+    HandoversModule,
+  ],
   controllers: [AppController, HealthController],
   providers: [AppService],
 })

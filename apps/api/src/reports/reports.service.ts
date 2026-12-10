@@ -6,7 +6,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { CreateReportDto, ReportType } from './dto/create-report.dto.js';
-import { ListReportsDto } from './dto/list-reports.dto.js';
+import {
+    ListReportsDto,
+    ReportStatusFilter,
+} from './dto/list-reports.dto.js';
 import { UpdateReportDto } from './dto/update-report.dto.js';
 
 const REPORT_INCLUDE = {
@@ -26,14 +29,37 @@ const REPORT_INCLUDE = {
 function buildReportWhere(query: ListReportsDto, userId?: string) {
     const search = query.q?.trim();
     const category = query.category?.trim();
+    const location = query.location?.trim();
+
+    if (query.dateFrom && query.dateTo && query.dateFrom > query.dateTo) {
+        throw new BadRequestException('dateFrom must not be after dateTo');
+    }
+
+    const eventDate: { gte?: Date; lt?: Date } = {};
+    if (query.dateFrom) {
+        eventDate.gte = new Date(`${query.dateFrom}T00:00:00.000Z`);
+    }
+    if (query.dateTo) {
+        eventDate.lt = new Date(`${query.dateTo}T00:00:00.000Z`);
+        eventDate.lt.setUTCDate(eventDate.lt.getUTCDate() + 1);
+    }
 
     return {
         deletedAt: null,
-        ...(userId ? { userId } : { status: 'ACTIVE' as const }),
+        ...(userId ? { userId } : {}),
+        ...(query.status
+            ? { status: query.status }
+            : userId
+              ? {}
+              : { status: ReportStatusFilter.ACTIVE }),
         ...(query.type ? { type: query.type } : {}),
         ...(category
             ? { category: { equals: category, mode: 'insensitive' as const } }
             : {}),
+        ...(location
+            ? { location: { contains: location, mode: 'insensitive' as const } }
+            : {}),
+        ...(query.dateFrom || query.dateTo ? { eventDate } : {}),
         ...(search
             ? {
                   OR: [

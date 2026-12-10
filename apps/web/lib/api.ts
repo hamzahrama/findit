@@ -193,6 +193,24 @@ export interface ClaimDetail {
   };
 }
 
+export type HandoverStatus =
+  | 'PENDING'
+  | 'OWNER_CONFIRMED'
+  | 'CLAIMANT_CONFIRMED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export interface ClaimHandover {
+  id: string;
+  claimId: string;
+  status: HandoverStatus;
+  ownerConfirmedAt: string | null;
+  claimantConfirmedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ClaimDecisionResponse {
   id: string;
   status: 'APPROVED' | 'REJECTED';
@@ -208,6 +226,64 @@ export interface ClaimMessage {
   content: string;
   createdAt: string;
   sender: { id: string; name: string };
+}
+
+export type NotificationType =
+  | 'NEW_CLAIM'
+  | 'CLAIM_APPROVED'
+  | 'CLAIM_REJECTED'
+  | 'NEW_MESSAGE';
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data: unknown;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationsPage {
+  items: NotificationItem[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
+export async function fetchNotifications(
+  options: { cursor?: string; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<NotificationsPage> {
+  const searchParams = new URLSearchParams();
+  if (options.cursor) searchParams.set('cursor', options.cursor);
+  if (options.limit) searchParams.set('limit', String(options.limit));
+  const query = searchParams.toString();
+  return apiRequest<NotificationsPage>(
+    `/notifications${query ? `?${query}` : ''}`,
+    { signal },
+  );
+}
+
+export async function fetchUnreadNotificationCount(): Promise<{
+  count: number;
+}> {
+  return apiRequest<{ count: number }>('/notifications/unread-count');
+}
+
+export async function markNotificationAsRead(
+  notificationId: string,
+): Promise<NotificationItem> {
+  return apiRequest<NotificationItem>(
+    `/notifications/${encodeURIComponent(notificationId)}/read`,
+    { method: 'PATCH' },
+  );
+}
+
+export async function markAllNotificationsAsRead(): Promise<{
+  updatedCount: number;
+  unreadCount: number;
+}> {
+  return apiRequest('/notifications/read-all', { method: 'PATCH' });
 }
 
 export async function fetchClaimMessages(
@@ -266,6 +342,34 @@ export async function fetchClaimById(
   );
 }
 
+export async function fetchClaimHandover(
+  claimId: string,
+  signal?: AbortSignal,
+): Promise<ClaimHandover> {
+  return apiRequest<ClaimHandover>(
+    `/claims/${encodeURIComponent(claimId)}/handover`,
+    { signal },
+  );
+}
+
+export async function confirmHandoverAsOwner(
+  claimId: string,
+): Promise<ClaimHandover> {
+  return apiRequest<ClaimHandover>(
+    `/claims/${encodeURIComponent(claimId)}/handover/owner-confirmation`,
+    { method: 'PATCH' },
+  );
+}
+
+export async function confirmHandoverAsClaimant(
+  claimId: string,
+): Promise<ClaimHandover> {
+  return apiRequest<ClaimHandover>(
+    `/claims/${encodeURIComponent(claimId)}/handover/claimant-confirmation`,
+    { method: 'PATCH' },
+  );
+}
+
 export async function approveClaim(
   claimId: string,
 ): Promise<ClaimDecisionResponse> {
@@ -292,6 +396,10 @@ export interface ListReportsParams {
   q?: string;
   type?: ReportType | '';
   category?: string;
+  location?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  status?: ReportStatus | '';
   page?: number;
   limit?: number;
 }
@@ -307,6 +415,18 @@ function buildReportsQuery(params: ListReportsParams): string {
   }
   if (params.category?.trim()) {
     searchParams.set('category', params.category.trim());
+  }
+  if (params.location?.trim()) {
+    searchParams.set('location', params.location.trim());
+  }
+  if (params.dateFrom) {
+    searchParams.set('dateFrom', params.dateFrom);
+  }
+  if (params.dateTo) {
+    searchParams.set('dateTo', params.dateTo);
+  }
+  if (params.status) {
+    searchParams.set('status', params.status);
   }
   if (params.page && params.page > 1) {
     searchParams.set('page', String(params.page));

@@ -227,7 +227,7 @@ Tugas:
 - [x] Mengimplementasikan upload gambar.
 - [x] Membatasi ukuran file.
 - [x] Membatasi MIME type.
-- [ ] Membuat preview gambar di frontend.
+- [x] Membuat preview gambar di frontend.
 - [x] Menyimpan storage path ke database.
 - [x] Membuat penanganan upload gagal.
 Acceptance Criteria:
@@ -278,16 +278,16 @@ Tugas:
 - [x] Membuat pencarian deskripsi.
 - [x] Membuat filter jenis laporan.
 - [x] Membuat filter kategori.
-- [ ] Membuat filter lokasi.
-- [ ] Membuat filter tanggal.
-- [ ] Membuat filter status.
+- [x] Membuat filter lokasi.
+- [x] Membuat filter tanggal.
+- [x] Membuat filter status.
 - [x] Mengimplementasikan debounce.
 - [x] Membuat tombol reset filter.
 Acceptance Criteria:
 - [x] Search bekerja dengan database.
 - [x] Filter dapat dikombinasikan.
 - [x] Reset mengembalikan seluruh hasil.
-- [ ] Parameter pencarian dapat disimpan di URL.
+- [x] Parameter pencarian dapat disimpan di URL.
 Deliverable: Search dan filter berfungsi.
 Day 14 — Report Management
 Tugas:
@@ -405,40 +405,40 @@ Acceptance Criteria:
 Deliverable: Realtime messaging selesai.
 Day 20 — Notification System
 Tugas:
-- [ ] Membuat NotificationsModule.
-- [ ] Membuat endpoint daftar notifikasi.
-- [ ] Membuat endpoint tandai dibaca.
-- [ ] Membuat endpoint tandai semua dibaca.
-- [ ] Membuat notifikasi klaim baru.
-- [ ] Membuat notifikasi klaim disetujui.
-- [ ] Membuat notifikasi klaim ditolak.
-- [ ] Membuat notifikasi pesan baru.
-- [ ] Membuat notification badge di navbar.
-- [ ] Menghubungkan notifikasi realtime.
+- [x] Membuat NotificationsModule.
+- [x] Membuat endpoint daftar notifikasi.
+- [x] Membuat endpoint tandai dibaca.
+- [x] Membuat endpoint tandai semua dibaca.
+- [x] Membuat notifikasi klaim baru.
+- [x] Membuat notifikasi klaim disetujui.
+- [x] Membuat notifikasi klaim ditolak.
+- [x] Membuat notifikasi pesan baru.
+- [x] Membuat notification badge di navbar.
+- [x] Menghubungkan notifikasi realtime.
 Acceptance Criteria:
-- [ ] Notifikasi tersimpan ke database.
-- [ ] Notifikasi masuk ke user yang benar.
-- [ ] Badge jumlah notifikasi belum dibaca sesuai data.
-- [ ] Status read/unread berfungsi.
+- [x] Notifikasi tersimpan ke database.
+- [x] Notifikasi masuk ke user yang benar.
+- [x] Badge jumlah notifikasi belum dibaca sesuai data.
+- [x] Status read/unread berfungsi.
 Deliverable: Notification Center berfungsi.
 Day 21 — Handover & Status Management
 Tugas:
-- [ ] Membuat HandoversModule.
-- [ ] Membuat proses serah terima.
-- [ ] Membuat endpoint konfirmasi penemu.
-- [ ] Membuat endpoint konfirmasi pengklaim.
-- [ ] Memvalidasi kedua pihak.
-- [ ] Membuat status handover.
-- [ ] Mengimplementasikan transaksi database.
-- [ ] Mengubah laporan menjadi RESOLVED setelah kedua konfirmasi.
-- [ ] Membuat notifikasi penyelesaian.
+- [x] Membuat HandoversModule.
+- [x] Membuat proses serah terima.
+- [x] Membuat endpoint konfirmasi penemu.
+- [x] Membuat endpoint konfirmasi pengklaim.
+- [x] Memvalidasi kedua pihak.
+- [x] Membuat status handover.
+- [x] Mengimplementasikan transaksi database.
+- [x] Mengubah laporan menjadi RESOLVED setelah kedua konfirmasi.
+- [x] Membuat notifikasi penyelesaian.
 - [ ] Menguji keseluruhan proses.
 Acceptance Criteria:
-- [ ] Penemu dapat mengonfirmasi serah terima.
-- [ ] Pengklaim dapat mengonfirmasi penerimaan.
-- [ ] Satu konfirmasi tidak langsung menyelesaikan laporan.
-- [ ] Dua konfirmasi menyelesaikan laporan.
-- [ ] Status dan notifikasi tersinkronisasi.
+- [x] Penemu dapat mengonfirmasi serah terima.
+- [x] Pengklaim dapat mengonfirmasi penerimaan.
+- [x] Satu konfirmasi tidak langsung menyelesaikan laporan.
+- [x] Dua konfirmasi menyelesaikan laporan.
+- [x] Status dan notifikasi tersinkronisasi.
 Sprint 3 Definition of Done
 
 Dua pengguna dapat melakukan pengajuan klaim, verifikasi kepemilikan, komunikasi, menerima notifikasi, dan menyelesaikan pengembalian barang.

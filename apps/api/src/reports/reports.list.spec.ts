@@ -1,7 +1,14 @@
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
 import { StorageService } from '../storage/storage.service.js';
 import { ReportType } from './dto/create-report.dto.js';
+import {
+    ListReportsDto,
+    ReportStatusFilter,
+} from './dto/list-reports.dto.js';
 import { ReportsService } from './reports.service.js';
 
 describe('ReportsService.findAll (search, filter, pagination)', () => {
@@ -67,6 +74,64 @@ describe('ReportsService.findAll (search, filter, pagination)', () => {
                     category: { equals: 'Elektronik', mode: 'insensitive' },
                 },
             }),
+        );
+    });
+
+    it('combines location, inclusive event-date range, and explicit status filters', async () => {
+        await reportsService.findAll({
+            location: '  Central Park  ',
+            dateFrom: '2025-03-01',
+            dateTo: '2025-03-31',
+            status: ReportStatusFilter.CLOSED,
+        });
+
+        expect(mockFindMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    deletedAt: null,
+                    status: ReportStatusFilter.CLOSED,
+                    location: {
+                        contains: 'Central Park',
+                        mode: 'insensitive',
+                    },
+                    eventDate: {
+                        gte: new Date('2025-03-01T00:00:00.000Z'),
+                        lt: new Date('2025-04-01T00:00:00.000Z'),
+                    },
+                },
+            }),
+        );
+    });
+
+    it('rejects reversed date ranges before querying Prisma', async () => {
+        await expect(
+            reportsService.findAll({
+                dateFrom: '2025-04-01',
+                dateTo: '2025-03-31',
+            }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockFindMany).not.toHaveBeenCalled();
+    });
+
+    it('validates date-only inputs and status values', () => {
+        const valid = plainToInstance(ListReportsDto, {
+            dateFrom: '2025-03-01',
+            dateTo: '2025-03-31',
+            status: 'RESOLVED',
+        });
+        const invalidDate = plainToInstance(ListReportsDto, {
+            dateFrom: '2025-02-30',
+        });
+        const invalidStatus = plainToInstance(ListReportsDto, {
+            status: 'PENDING',
+        });
+
+        expect(validateSync(valid)).toHaveLength(0);
+        expect(validateSync(invalidDate).map((error) => error.property)).toContain(
+            'dateFrom',
+        );
+        expect(validateSync(invalidStatus).map((error) => error.property)).toContain(
+            'status',
         );
     });
 

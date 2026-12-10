@@ -4,8 +4,10 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
+import { NotificationType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { CLAIM_VERIFICATION_QUESTION } from './claims.constants.js';
 import { CreateClaimDto } from './dto/create-claim.dto.js';
 import { RejectClaimDto } from './dto/reject-claim.dto.js';
@@ -13,6 +15,7 @@ import { RejectClaimDto } from './dto/reject-claim.dto.js';
 interface ClaimDecisionRecord {
     id: string;
     reportId: string;
+    claimantId: string;
     claimStatus: string;
     ownerId: string;
     reportStatus: string;
@@ -32,7 +35,10 @@ function isPrismaUniqueConstraintError(
 
 @Injectable()
 export class ClaimsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly notifications: NotificationsService,
+    ) {}
 
     private async lockClaimForDecision(
         transaction: Prisma.TransactionClient,
@@ -42,6 +48,7 @@ export class ClaimsService {
             SELECT
                 c."id",
                 c."reportId",
+                c."claimantId",
                 c."status" AS "claimStatus",
                 r."userId" AS "ownerId",
                 r."status" AS "reportStatus",
@@ -85,7 +92,7 @@ export class ClaimsService {
         }
 
         try {
-            return await this.prisma.$transaction(async (transaction) => {
+            const result = await this.prisma.$transaction(async (transaction) => {
                 const [report] = await transaction.$queryRaw<
                     {
                         id: string;
@@ -163,11 +170,28 @@ export class ClaimsService {
                     },
                 });
 
+                const notification = await this.notifications.createInTransaction(
+                    transaction,
+                    {
+                        userId: report.userId,
+                        type: NotificationType.NEW_CLAIM,
+                        title: 'Klaim baru',
+                        body: 'Ada pengguna yang mengajukan klaim pada laporan Anda.',
+                        data: { claimId: claim.id, reportId },
+                    },
+                );
+
                 return {
-                    ...claim,
-                    verificationQuestion: CLAIM_VERIFICATION_QUESTION,
+                    claim: {
+                        ...claim,
+                        verificationQuestion: CLAIM_VERIFICATION_QUESTION,
+                    },
+                    notification,
                 };
             });
+
+            this.notifications.publish(result.notification);
+            return result.claim;
         } catch (error) {
             if (isPrismaUniqueConstraintError(error)) {
                 throw new ConflictException(
@@ -271,7 +295,7 @@ export class ClaimsService {
     }
 
     async approve(ownerId: string, claimId: string) {
-        return this.prisma.$transaction(async (transaction) => {
+        const result = await this.prisma.$transaction(async (transaction) => {
             const claim = await this.lockClaimForDecision(
                 transaction,
                 claimId,
@@ -306,8 +330,31 @@ export class ClaimsService {
                 );
             }
 
-            return { id: claimId, status: 'APPROVED' as const };
+            await transaction.handover.upsert({
+                where: { claimId },
+                create: { claimId },
+                update: {},
+            });
+
+            const notification = await this.notifications.createInTransaction(
+                transaction,
+                {
+                    userId: claim.claimantId,
+                    type: NotificationType.CLAIM_APPROVED,
+                    title: 'Klaim disetujui',
+                    body: 'Klaim Anda telah disetujui oleh pemilik laporan.',
+                    data: { claimId, reportId: claim.reportId },
+                },
+            );
+
+            return {
+                claim: { id: claimId, status: 'APPROVED' as const },
+                notification,
+            };
         });
+
+        this.notifications.publish(result.notification);
+        return result.claim;
     }
 
     async reject(ownerId: string, claimId: string, dto: RejectClaimDto) {
@@ -318,7 +365,7 @@ export class ClaimsService {
             );
         }
 
-        return this.prisma.$transaction(async (transaction) => {
+        const result = await this.prisma.$transaction(async (transaction) => {
             const claim = await this.lockClaimForDecision(
                 transaction,
                 claimId,
@@ -342,11 +389,28 @@ export class ClaimsService {
                 );
             }
 
+            const notification = await this.notifications.createInTransaction(
+                transaction,
+                {
+                    userId: claim.claimantId,
+                    type: NotificationType.CLAIM_REJECTED,
+                    title: 'Klaim ditolak',
+                    body: 'Klaim Anda belum disetujui oleh pemilik laporan.',
+                    data: { claimId, reportId: claim.reportId },
+                },
+            );
+
             return {
-                id: claimId,
-                status: 'REJECTED' as const,
-                rejectionReason: reason,
+                claim: {
+                    id: claimId,
+                    status: 'REJECTED' as const,
+                    rejectionReason: reason,
+                },
+                notification,
             };
         });
+
+        this.notifications.publish(result.notification);
+        return result.claim;
     }
 }

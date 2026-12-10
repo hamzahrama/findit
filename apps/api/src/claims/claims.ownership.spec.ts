@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { ClaimsService } from './claims.service.js';
 
 describe('ClaimsService ownership verification', () => {
@@ -22,6 +23,9 @@ describe('ClaimsService ownership verification', () => {
     let mockDecisionQuery: ReturnType<typeof vi.fn>;
     let mockApprovedFindFirst: ReturnType<typeof vi.fn>;
     let mockUpdateMany: ReturnType<typeof vi.fn>;
+    let mockHandoverUpsert: ReturnType<typeof vi.fn>;
+    let mockCreateNotification: ReturnType<typeof vi.fn>;
+    let mockPublishNotification: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         mockReportFindFirst = vi.fn().mockResolvedValue({
@@ -64,6 +68,7 @@ describe('ClaimsService ownership verification', () => {
         mockDecisionQuery = vi.fn().mockResolvedValue([{
             id: claimId,
             reportId,
+            claimantId,
             claimStatus: 'PENDING',
             ownerId,
             reportStatus: 'ACTIVE',
@@ -71,6 +76,12 @@ describe('ClaimsService ownership verification', () => {
         }]);
         mockApprovedFindFirst = vi.fn().mockResolvedValue(null);
         mockUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+        mockHandoverUpsert = vi.fn().mockResolvedValue({ id: 'handover-1' });
+        mockCreateNotification = vi.fn().mockResolvedValue({
+            id: 'notification-1',
+            userId: claimantId,
+        });
+        mockPublishNotification = vi.fn();
 
         const transaction = {
             $queryRaw: mockDecisionQuery,
@@ -78,20 +89,27 @@ describe('ClaimsService ownership verification', () => {
                 findFirst: mockApprovedFindFirst,
                 updateMany: mockUpdateMany,
             },
+            handover: { upsert: mockHandoverUpsert },
         };
         const mockTransaction = vi.fn(
             (callback: (tx: typeof transaction) => Promise<unknown>) =>
                 callback(transaction),
         );
 
-        claimsService = new ClaimsService({
-            report: { findFirst: mockReportFindFirst },
-            claim: {
-                findMany: mockClaimsFindMany,
-                findUnique: mockDetailFindUnique,
-            },
-            $transaction: mockTransaction,
-        } as unknown as PrismaService);
+        claimsService = new ClaimsService(
+            {
+                report: { findFirst: mockReportFindFirst },
+                claim: {
+                    findMany: mockClaimsFindMany,
+                    findUnique: mockDetailFindUnique,
+                },
+                $transaction: mockTransaction,
+            } as unknown as PrismaService,
+            {
+                createInTransaction: mockCreateNotification,
+                publish: mockPublishNotification,
+            } as unknown as NotificationsService,
+        );
     });
 
     it.each([
@@ -180,6 +198,20 @@ describe('ClaimsService ownership verification', () => {
             where: { id: claimId, status: 'PENDING' },
             data: { status: 'APPROVED' },
         });
+        expect(mockHandoverUpsert).toHaveBeenCalledWith({
+            where: { claimId },
+            create: { claimId },
+            update: {},
+        });
+        expect(mockCreateNotification).toHaveBeenCalledWith(
+            expect.any(Object),
+            expect.objectContaining({
+                userId: claimantId,
+                type: 'CLAIM_APPROVED',
+                data: { claimId, reportId },
+            }),
+        );
+        expect(mockPublishNotification).toHaveBeenCalledTimes(1);
     });
 
     it('does not allow the claimant to approve their own claim', async () => {
@@ -187,6 +219,7 @@ describe('ClaimsService ownership verification', () => {
             claimsService.approve(claimantId, claimId),
         ).rejects.toThrow(NotFoundException);
         expect(mockUpdateMany).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('rejects approval if another claim for the report was already approved', async () => {
@@ -196,6 +229,7 @@ describe('ClaimsService ownership verification', () => {
             claimsService.approve(ownerId, claimId),
         ).rejects.toThrow(ConflictException);
         expect(mockUpdateMany).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('rejects decisions for claims that are no longer pending', async () => {
@@ -257,6 +291,15 @@ describe('ClaimsService ownership verification', () => {
                 rejectionReason: 'Bukti kepemilikan tidak cocok.',
             },
         });
+        expect(mockCreateNotification).toHaveBeenCalledWith(
+            expect.any(Object),
+            expect.objectContaining({
+                userId: claimantId,
+                type: 'CLAIM_REJECTED',
+                body: 'Klaim Anda belum disetujui oleh pemilik laporan.',
+                data: { claimId, reportId },
+            }),
+        );
     });
 
     it('does not allow the claimant to reject their own claim', async () => {
@@ -266,5 +309,6 @@ describe('ClaimsService ownership verification', () => {
             }),
         ).rejects.toThrow(NotFoundException);
         expect(mockUpdateMany).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 });

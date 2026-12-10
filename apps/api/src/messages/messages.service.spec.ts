@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { MessagesService } from './messages.service.js';
 
 describe('MessagesService', () => {
@@ -22,6 +23,8 @@ describe('MessagesService', () => {
     let mockClaimFindUnique: ReturnType<typeof vi.fn>;
     let mockMessageFindMany: ReturnType<typeof vi.fn>;
     let mockMessageCreate: ReturnType<typeof vi.fn>;
+    let mockCreateNotification: ReturnType<typeof vi.fn>;
+    let mockPublishNotification: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         mockClaimFindUnique = vi.fn().mockResolvedValue({
@@ -30,6 +33,11 @@ describe('MessagesService', () => {
         });
         mockMessageFindMany = vi.fn().mockResolvedValue([message]);
         mockMessageCreate = vi.fn().mockResolvedValue(message);
+        mockCreateNotification = vi.fn().mockResolvedValue({
+            id: '66666666-6666-4666-8666-666666666666',
+            userId: ownerId,
+        });
+        mockPublishNotification = vi.fn();
 
         const transaction = {
             claim: { findUnique: mockClaimFindUnique },
@@ -40,11 +48,17 @@ describe('MessagesService', () => {
                 callback(transaction),
         );
 
-        service = new MessagesService({
-            claim: { findUnique: mockClaimFindUnique },
-            message: { findMany: mockMessageFindMany },
-            $transaction: mockTransaction,
-        } as unknown as PrismaService);
+        service = new MessagesService(
+            {
+                claim: { findUnique: mockClaimFindUnique },
+                message: { findMany: mockMessageFindMany },
+                $transaction: mockTransaction,
+            } as unknown as PrismaService,
+            {
+                createInTransaction: mockCreateNotification,
+                publish: mockPublishNotification,
+            } as unknown as NotificationsService,
+        );
     });
 
     it.each([
@@ -85,6 +99,30 @@ describe('MessagesService', () => {
                 },
             }),
         );
+        expect(mockCreateNotification).toHaveBeenCalledWith(
+            expect.any(Object),
+            expect.objectContaining({
+                userId: ownerId,
+                type: 'NEW_MESSAGE',
+                data: { claimId },
+            }),
+        );
+        expect(mockPublishNotification).toHaveBeenCalledTimes(1);
+    });
+
+    it('notifies the claimant when the report owner sends a message', async () => {
+        await service.createMessage(ownerId, claimId, {
+            content: 'I found the item.',
+        });
+
+        expect(mockCreateNotification).toHaveBeenCalledWith(
+            expect.any(Object),
+            expect.objectContaining({
+                userId: claimantId,
+                type: 'NEW_MESSAGE',
+                data: { claimId },
+            }),
+        );
     });
 
     it('does not allow a non-member to send a message', async () => {
@@ -99,6 +137,7 @@ describe('MessagesService', () => {
             }),
         ).rejects.toThrow(NotFoundException);
         expect(mockMessageCreate).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('rejects whitespace-only message content', async () => {
@@ -106,6 +145,7 @@ describe('MessagesService', () => {
             service.createMessage(claimantId, claimId, { content: '   ' }),
         ).rejects.toThrow(BadRequestException);
         expect(mockMessageCreate).not.toHaveBeenCalled();
+        expect(mockCreateNotification).not.toHaveBeenCalled();
     });
 
     it('does not return sender email or phone fields', async () => {

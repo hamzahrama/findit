@@ -7,9 +7,13 @@ import { useAuth } from '@/components/auth-provider';
 import {
   ApiError,
   approveClaim,
+  confirmHandoverAsClaimant,
+  confirmHandoverAsOwner,
   fetchClaimById,
+  fetchClaimHandover,
   fetchMyReportById,
   rejectClaim,
+  type ClaimHandover,
   type ClaimDetail,
   type ClaimStatus,
 } from '@/lib/api';
@@ -19,6 +23,14 @@ const STATUS_LABELS: Record<ClaimStatus, string> = {
   APPROVED: 'Disetujui',
   REJECTED: 'Ditolak',
   CANCELLED: 'Dibatalkan',
+};
+
+const HANDOVER_STATUS_LABELS: Record<ClaimHandover['status'], string> = {
+  PENDING: 'Menunggu konfirmasi kedua pihak',
+  OWNER_CONFIRMED: 'Pemilik telah mengonfirmasi',
+  CLAIMANT_CONFIRMED: 'Pengklaim telah mengonfirmasi',
+  COMPLETED: 'Serah terima selesai',
+  CANCELLED: 'Serah terima dibatalkan',
 };
 
 function statusStyle(status: ClaimStatus): string {
@@ -60,13 +72,30 @@ function decisionErrorMessage(error: unknown): string {
   return 'Keputusan gagal disimpan. Coba lagi.';
 }
 
+function handoverErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 401) {
+    return 'Sesi Anda berakhir. Masuk kembali untuk mengonfirmasi serah terima.';
+  }
+  if (error instanceof ApiError && error.status === 404) {
+    return 'Serah terima tidak ditemukan atau Anda tidak memiliki akses.';
+  }
+  if (error instanceof ApiError && error.status === 409) {
+    return 'Serah terima hanya dapat dikonfirmasi untuk klaim yang disetujui dan laporan yang aktif.';
+  }
+  return 'Status serah terima gagal diperbarui. Coba lagi.';
+}
+
 function ClaimDetailContent({ claimId }: { claimId: string }) {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
 
   const [claim, setClaim] = useState<ClaimDetail | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [ownershipChecked, setOwnershipChecked] = useState(false);
   const [ownershipError, setOwnershipError] = useState(false);
+  const [handover, setHandover] = useState<ClaimHandover | null>(null);
+  const [loadedHandoverKey, setLoadedHandoverKey] = useState('');
+  const [handoverError, setHandoverError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -92,10 +121,18 @@ function ClaimDetailContent({ claimId }: { claimId: string }) {
         const result = await fetchClaimById(claimId, controller.signal);
         if (!active) return;
         setClaim(result);
+        setHandover(null);
+        setHandoverError('');
+        setIsOwner(false);
+        setOwnershipChecked(false);
+        setOwnershipError(false);
 
         try {
           await fetchMyReportById(result.report.id, controller.signal);
-          if (active) setIsOwner(true);
+          if (active) {
+            setIsOwner(true);
+            setOwnershipChecked(true);
+          }
         } catch (ownerError) {
           if (!active || (ownerError instanceof DOMException && ownerError.name === 'AbortError')) {
             return;
@@ -103,6 +140,7 @@ function ClaimDetailContent({ claimId }: { claimId: string }) {
           if (!(ownerError instanceof ApiError && ownerError.status === 404)) {
             setOwnershipError(true);
           }
+          setOwnershipChecked(true);
         }
       } catch (err) {
         if (!active || (err instanceof DOMException && err.name === 'AbortError')) {
@@ -121,6 +159,48 @@ function ClaimDetailContent({ claimId }: { claimId: string }) {
       controller.abort();
     };
   }, [authLoading, claimId, reloadKey, user]);
+
+  const approvedClaimId =
+    claim?.status === 'APPROVED' ? claim.id : null;
+  const handoverRequestKey = approvedClaimId
+    ? `${approvedClaimId}:${reloadKey}`
+    : '';
+  const handoverLoading = Boolean(
+    approvedClaimId && loadedHandoverKey !== handoverRequestKey,
+  );
+
+  useEffect(() => {
+    if (authLoading || !user || !approvedClaimId) return;
+
+    let active = true;
+    const controller = new AbortController();
+
+    fetchClaimHandover(approvedClaimId, controller.signal)
+      .then((result) => {
+        if (active) {
+          setHandover(result);
+          setHandoverError('');
+        }
+      })
+      .catch((errorValue) => {
+        if (
+          !active ||
+          (errorValue instanceof DOMException &&
+            errorValue.name === 'AbortError')
+        ) {
+          return;
+        }
+        setHandoverError(handoverErrorMessage(errorValue));
+      })
+      .finally(() => {
+        if (active) setLoadedHandoverKey(handoverRequestKey);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [approvedClaimId, authLoading, handoverRequestKey, reloadKey, user]);
 
   async function handleApprove() {
     if (!claim || !isOwner || claim.status !== 'PENDING' || actionLoading) return;
@@ -194,6 +274,55 @@ function ClaimDetailContent({ claimId }: { claimId: string }) {
       } else {
         setError(message);
       }
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleHandoverConfirmation() {
+    if (
+      !claim ||
+      !handover ||
+      !ownershipChecked ||
+      ownershipError ||
+      actionLoading ||
+      handover.status === 'COMPLETED'
+    ) {
+      return;
+    }
+
+    if (
+      (isOwner && handover.ownerConfirmedAt) ||
+      (!isOwner && handover.claimantConfirmedAt)
+    ) {
+      return;
+    }
+
+    setActionLoading(true);
+    setError('');
+    setNotice('');
+
+    try {
+      const updated = isOwner
+        ? await confirmHandoverAsOwner(claim.id)
+        : await confirmHandoverAsClaimant(claim.id);
+      setHandover(updated);
+
+      if (updated.status === 'COMPLETED') {
+        setClaim((current) =>
+          current
+            ? {
+                ...current,
+                report: { ...current.report, status: 'RESOLVED' },
+              }
+            : current,
+        );
+        setNotice('Serah terima selesai. Laporan ditandai selesai.');
+      } else {
+        setNotice('Konfirmasi tersimpan. Menunggu konfirmasi pihak lain.');
+      }
+    } catch (handoverError) {
+      setError(handoverErrorMessage(handoverError));
     } finally {
       setActionLoading(false);
     }
@@ -312,6 +441,73 @@ function ClaimDetailContent({ claimId }: { claimId: string }) {
                 </section>
               )}
 
+              {claim.status === 'APPROVED' && (
+                <section className="border-t border-gray-100 pt-5">
+                  <h2 className="text-sm font-semibold text-gray-700">
+                    Serah terima barang
+                  </h2>
+                  {handoverLoading ? (
+                    <p className="mt-2 text-sm text-gray-500" role="status">
+                      Memuat status serah terima...
+                    </p>
+                  ) : handoverError ? (
+                    <div className="mt-3" role="alert">
+                      <p className="text-sm text-red-700">{handoverError}</p>
+                      <button
+                        type="button"
+                        onClick={() => setReloadKey((current) => current + 1)}
+                        className="secondary-button mt-3"
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  ) : handover ? (
+                    <>
+                      <p className="mt-2 text-sm font-medium text-gray-900">
+                        {HANDOVER_STATUS_LABELS[handover.status]}
+                      </p>
+                      <div className="mt-3 grid gap-2 text-sm text-gray-600 sm:grid-cols-2">
+                        <p>
+                          Pemilik:{' '}
+                          {handover.ownerConfirmedAt
+                            ? 'Sudah mengonfirmasi'
+                            : 'Menunggu konfirmasi'}
+                        </p>
+                        <p>
+                          Pengklaim:{' '}
+                          {handover.claimantConfirmedAt
+                            ? 'Sudah mengonfirmasi'
+                            : 'Menunggu konfirmasi'}
+                        </p>
+                      </div>
+                      {ownershipChecked &&
+                        !ownershipError &&
+                        handover.status !== 'COMPLETED' &&
+                        !(isOwner
+                          ? handover.ownerConfirmedAt
+                          : handover.claimantConfirmedAt) && (
+                          <button
+                            type="button"
+                            onClick={() => void handleHandoverConfirmation()}
+                            disabled={actionLoading}
+                            className="primary-button mt-4 w-auto disabled:opacity-50"
+                          >
+                            {actionLoading
+                              ? 'Menyimpan...'
+                              : isOwner
+                                ? 'Konfirmasi serah terima'
+                                : 'Konfirmasi barang diterima'}
+                          </button>
+                        )}
+                    </>
+                  ) : (
+                    <p className="mt-2 text-sm text-gray-500" role="status">
+                      Status serah terima belum tersedia.
+                    </p>
+                  )}
+                </section>
+              )}
+
               {error && (
                 <div className="form-error" role="alert">
                   {error}
@@ -327,7 +523,7 @@ function ClaimDetailContent({ claimId }: { claimId: string }) {
               )}
               {ownershipError && (
                 <p className="text-sm text-amber-800" role="status">
-                  Hak pemilik belum dapat diverifikasi. Aksi keputusan disembunyikan.
+                  Hak pemilik belum dapat diverifikasi. Aksi pemilik dan serah terima dinonaktifkan.
                 </p>
               )}
 
