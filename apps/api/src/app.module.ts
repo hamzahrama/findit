@@ -11,6 +11,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { HandoversModule } from './handovers/handovers.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { MatchesModule } from './matches/matches.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AdminModule } from './admin/admin.module.js';
     HandoversModule,
     DashboardModule,
     AdminModule,
+    MatchesModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

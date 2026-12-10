@@ -501,22 +501,23 @@ Deliverable: Audit log dan integritas data selesai.
 Catatan validasi: Schema, migration, unit tests, lint, dan build lolos; migration belum diterapkan ke PostgreSQL, sehingga persistence end-to-end belum diverifikasi.
 Day 25 — Matching System
 Tugas:
-- [ ] Membuat MatchesModule.
-- [ ] Membuat algoritma scoring sederhana.
-- [ ] Membandingkan kategori.
-- [ ] Membandingkan kata kunci.
-- [ ] Membandingkan tanggal.
-- [ ] Membandingkan lokasi berdasarkan area.
-- [ ] Menyimpan hasil pencocokan.
-- [ ] Membuat endpoint daftar kandidat cocok.
-- [ ] Membuat UI rekomendasi laporan cocok.
-- [ ] Menguji laporan yang cocok dan tidak cocok.
+- [x] Membuat MatchesModule.
+- [x] Membuat algoritma scoring sederhana.
+- [x] Membandingkan kategori.
+- [x] Membandingkan kata kunci.
+- [x] Membandingkan tanggal.
+- [x] Membandingkan lokasi berdasarkan area.
+- [x] Menyimpan hasil pencocokan.
+- [x] Membuat endpoint daftar kandidat cocok.
+- [x] Membuat UI rekomendasi laporan cocok.
+- [x] Menguji laporan yang cocok dan tidak cocok.
 Acceptance Criteria:
-- [ ] Matching menghasilkan skor berdasarkan kriteria nyata.
-- [ ] LOST hanya dicocokkan dengan FOUND.
-- [ ] Laporan tidak aktif diabaikan.
-- [ ] Matching tidak otomatis menyetujui klaim.
+- [x] Matching menghasilkan skor berdasarkan kriteria nyata.
+- [x] LOST hanya dicocokkan dengan FOUND.
+- [x] Laporan tidak aktif diabaikan.
+- [x] Matching tidak otomatis menyetujui klaim.
 Deliverable: Smart matching sederhana selesai.
+Catatan validasi: API tests (102), lint, build, frontend lint, regression tests (7), dan build lolos. Panggilan Prisma upsert diuji melalui mock; persistence PostgreSQL end-to-end belum diverifikasi.
 Day 26 — Security Testing
 Tugas:
 - [ ] Menguji autentikasi.

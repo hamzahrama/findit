@@ -8,6 +8,8 @@ import {
   ApiError,
   fetchMyReportById,
   fetchReportById,
+  fetchReportMatches,
+  type ReportMatchItem,
   type ReportItem,
 } from '@/lib/api';
 
@@ -22,6 +24,138 @@ function formatDate(dateString: string): string {
   } catch {
     return dateString;
   }
+}
+
+function MatchRecommendations({ reportId }: { reportId: string }) {
+  const [matches, setMatches] = useState<ReportMatchItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
+    fetchReportMatches(reportId, controller.signal)
+      .then((result) => {
+        if (active) setMatches(result.items);
+      })
+      .catch((fetchError) => {
+        if (
+          !active ||
+          (fetchError instanceof DOMException &&
+            fetchError.name === 'AbortError')
+        ) {
+          return;
+        }
+        setError(
+          fetchError instanceof Error
+            ? fetchError.message
+            : 'Rekomendasi laporan gagal dimuat.',
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [reportId, reloadKey]);
+
+  return (
+    <section
+      aria-labelledby="matches-heading"
+      className="mt-8 border-t border-gray-200 pt-6"
+    >
+      <div>
+        <h2
+          id="matches-heading"
+          className="text-xl font-semibold text-gray-900"
+        >
+          Laporan yang mungkin cocok
+        </h2>
+        <p className="mt-1 text-sm text-gray-600">
+          Berdasarkan kategori, detail barang, tanggal, dan area lokasi.
+        </p>
+      </div>
+
+      {loading ? (
+        <p className="mt-5 text-sm text-gray-500" role="status">
+          Mencari laporan terkait...
+        </p>
+      ) : error ? (
+        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
+          <p className="text-sm text-red-700" role="alert">
+            {error}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setError('');
+              setReloadKey((current) => current + 1);
+            }}
+            className="secondary-button mt-3"
+          >
+            Coba lagi
+          </button>
+        </div>
+      ) : matches.length === 0 ? (
+        <p className="mt-5 text-sm text-gray-600">
+          Belum ada laporan aktif yang cukup mirip.
+        </p>
+      ) : (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {matches.map((match) => {
+            const image = match.images[0]?.imageUrl;
+            return (
+              <Link
+                key={match.id}
+                href={`/reports/${match.id}`}
+                className="overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:border-blue-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              >
+                <div className="h-36 bg-gray-100">
+                  {image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={image}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-gray-500">
+                      Tidak ada foto
+                    </div>
+                  )}
+                </div>
+                <div className="p-4">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-blue-700">
+                      {match.category}
+                    </span>
+                    <span className="font-semibold text-emerald-700">
+                      {match.score}% cocok
+                    </span>
+                  </div>
+                  <h3 className="mt-2 line-clamp-1 font-semibold text-gray-900">
+                    {match.title}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-sm text-gray-600">
+                    {match.description}
+                  </p>
+                  <p className="mt-3 truncate text-xs text-gray-500">
+                    {match.location}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 }
 
 function ReportDetailContent({ reportId }: { reportId: string }) {
@@ -295,6 +429,10 @@ function ReportDetailContent({ reportId }: { reportId: string }) {
                 </div>
               </div>
             </div>
+            {report.status === 'ACTIVE' &&
+              report.moderationStatus === 'APPROVED' && (
+                <MatchRecommendations reportId={report.id} />
+              )}
           </div>
         ) : null}
       </div>

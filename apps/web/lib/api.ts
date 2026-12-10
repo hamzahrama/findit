@@ -171,6 +171,24 @@ export interface ReportsListResponse {
   };
 }
 
+export interface ReportMatchItem {
+  id: string;
+  type: ReportType;
+  title: string;
+  description: string;
+  category: string;
+  location: string;
+  eventDate: string;
+  createdAt: string;
+  score: number;
+  user: { id: string; name: string };
+  images: Array<{ id: string; imageUrl: string; sortOrder: number }>;
+}
+
+export interface ReportMatchesResponse {
+  items: ReportMatchItem[];
+}
+
 export type ClaimStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export interface ClaimListItem {
@@ -492,6 +510,17 @@ export async function fetchReportById(
 ): Promise<ReportItem> {
   return apiRequest<ReportItem>(
     `/reports/${encodeURIComponent(id)}`,
+    { signal },
+    false,
+  );
+}
+
+export async function fetchReportMatches(
+  reportId: string,
+  signal?: AbortSignal,
+): Promise<ReportMatchesResponse> {
+  return apiRequest<ReportMatchesResponse>(
+    `/matches/${encodeURIComponent(reportId)}`,
     { signal },
     false,
   );
