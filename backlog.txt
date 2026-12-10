@@ -547,14 +547,21 @@ Tugas:
 - [ ] Memeriksa navbar dan sidebar.
 - [ ] Memperbaiki loading state.
 - [ ] Memperbaiki error state.
-- [ ] Memperbaiki empty state.
-- [ ] Menguji aksesibilitas dasar.
+- [x] Memperbaiki empty state.
+- [x] Menguji aksesibilitas dasar.
 Acceptance Criteria:
 - [ ] Semua halaman utama responsif.
 - [ ] Tampilan konsisten.
 - [ ] Tombol dan input mudah digunakan.
 - [ ] Tidak ada layout yang rusak.
 Deliverable: Tampilan FindIt siap release candidate.
+Catatan validasi: Web lint, 7 regression tests, dan production build lolos.
+Firefox headless memverifikasi homepage pada lebar 500px dan 1440px serta
+halaman login/register pada 500px; tidak ditemukan horizontal overflow pada
+viewport tersebut. Firefox membatasi lebar aktual minimum ke 500px meski
+diminta 320px. Fokus keyboard pada tombol registrasi menampilkan outline 2px.
+Pemeriksaan semua halaman desktop/mobile belum selesai; acceptance criteria
+responsif dan release candidate tetap pending.
 Day 28 — Deployment Preparation
 Tugas:
 - [ ] Menyiapkan hosting Next.js.
@@ -566,14 +573,18 @@ Tugas:
 - [ ] Mengatur CORS production.
 - [ ] Mengatur domain API.
 - [ ] Mengatur koneksi frontend ke backend production.
-- [ ] Menjalankan build production.
+- [x] Menjalankan build production.
 Acceptance Criteria:
-- [ ] Build frontend berhasil.
-- [ ] Build backend berhasil.
+- [x] Build frontend berhasil.
+- [x] Build backend berhasil.
 - [ ] Database production terhubung.
 - [ ] API dapat diakses.
 - [ ] Frontend dapat berkomunikasi dengan API.
 Deliverable: FindIt siap masuk tahap release.
+Catatan validasi: Build produksi web dan API lolos secara lokal. Hosting,
+database/storage produksi, environment produksi, domain, migrasi produksi,
+dan akses API/frontend produksi tidak disiapkan atau diuji; tetap pending
+sesuai batasan local-only.
 
 Final Buffer — Day 29–30
 Day 29 — End-to-End Testing & Bug Fixing
@@ -591,17 +602,28 @@ Tugas:
 - [ ] Menguji dashboard admin.
 - [ ] Memperbaiki bug kritis.
 Deliverable: Seluruh alur utama lolos pengujian.
+Catatan validasi: 122 tes API dan 7 regression tests web lolos. `api test:e2e`
+belum lolos: tes `AppModule` berhenti karena `DATABASE_URL` tidak dikonfigurasi;
+tes integrasi PostgreSQL mencapai database dengan schema lama yang belum
+memiliki kolom `reports.moderationStatus`. Migration tidak diterapkan dalam
+sesi ini. Karena itu alur end-to-end berbasis database, termasuk pertukaran
+realtime dua akun, upload, klaim, dan serah terima, belum terbukti; checklist
+alur tetap pending.
 Day 30 — Final Release
 Tugas:
-- [ ] Melakukan final build.
+- [x] Melakukan final build.
 - [ ] Memeriksa konfigurasi production.
 - [ ] Memastikan database backup tersedia.
 - [ ] Membuat akun admin awal secara aman.
 - [ ] Memeriksa seluruh halaman publik.
 - [ ] Memeriksa seluruh halaman privat.
-- [ ] Memperbarui README.
-- [ ] Menambahkan dokumentasi cara instalasi.
-- [ ] Menambahkan dokumentasi API.
+- [x] Memperbarui README.
+- [x] Menambahkan dokumentasi cara instalasi.
+- [x] Menambahkan dokumentasi API.
 - [ ] Membuat release tag Git.
 - [ ] Mempublikasikan FindIt.
 Deliverable: FindIt MVP resmi dirilis.
+Catatan validasi: Final build lokal API/web dan dokumentasi instalasi/API
+tersedia. Konfigurasi production, backup, akun admin production, seluruh
+halaman publik/privat, release tag, dan publikasi tidak dilakukan; perilisan
+tetap pending dan tidak diklaim selesai.
