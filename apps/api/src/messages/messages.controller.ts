@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard.js';
 import { CreateMessageDto } from './dto/create-message.dto.js';
+import { MessagesGateway } from './messages.gateway.js';
 import { MessagesService } from './messages.service.js';
 
 @ApiTags('Messages')
@@ -19,7 +20,10 @@ import { MessagesService } from './messages.service.js';
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class MessagesController {
-    constructor(private readonly messagesService: MessagesService) {}
+    constructor(
+        private readonly messagesService: MessagesService,
+        private readonly messagesGateway: MessagesGateway,
+    ) {}
 
     @Get()
     @ApiOperation({ summary: 'List messages in a claim conversation' })
@@ -32,15 +36,18 @@ export class MessagesController {
 
     @Post()
     @ApiOperation({ summary: 'Send a message in a claim conversation' })
-    createMessage(
+    async createMessage(
         @Req() request: AuthenticatedRequest,
         @Param('claimId', ParseUUIDPipe) claimId: string,
         @Body() dto: CreateMessageDto,
     ) {
-        return this.messagesService.createMessage(
+        const message = await this.messagesService.createMessage(
             request.user.sub,
             claimId,
             dto,
         );
+
+        this.messagesGateway.publishMessage(claimId, message);
+        return message;
     }
 }

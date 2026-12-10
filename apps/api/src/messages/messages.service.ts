@@ -18,6 +18,10 @@ interface ClaimParticipantRecord {
 export class MessagesService {
     constructor(private readonly prisma: PrismaService) {}
 
+    async assertConversationParticipant(userId: string, claimId: string) {
+        await this.findParticipantClaim(this.prisma, userId, claimId);
+    }
+
     private async findParticipantClaim(
         client: MessageClient,
         userId: string,

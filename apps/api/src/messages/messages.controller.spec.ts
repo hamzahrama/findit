@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { MessagesController } from './messages.controller.js';
+import { MessagesGateway } from './messages.gateway.js';
 import { MessagesService } from './messages.service.js';
 
 describe('MessagesController authentication', () => {
@@ -19,6 +20,10 @@ describe('MessagesController authentication', () => {
                 {
                     provide: MessagesService,
                     useValue: {},
+                },
+                {
+                    provide: MessagesGateway,
+                    useValue: { publishMessage: vi.fn() },
                 },
             ],
         }).compile();

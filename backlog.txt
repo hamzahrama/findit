@@ -388,20 +388,20 @@ Acceptance Criteria:
 Deliverable: Messaging dasar berfungsi.
 Day 19 — Realtime Messaging
 Tugas:
-- [ ] Membuat WebSocket Gateway NestJS.
-- [ ] Mengintegrasikan autentikasi WebSocket.
-- [ ] Membuat mekanisme join room klaim.
-- [ ] Membuat event message:new.
-- [ ] Membuat event pengiriman pesan.
-- [ ] Menghubungkan Next.js ke WebSocket.
-- [ ] Mengimplementasikan reconnect.
-- [ ] Menambahkan fallback pengambilan pesan melalui REST.
-- [ ] Menguji dua akun berbeda.
+- [x] Membuat WebSocket Gateway NestJS.
+- [x] Mengintegrasikan autentikasi WebSocket.
+- [x] Membuat mekanisme join room klaim.
+- [x] Membuat event message:new.
+- [x] Membuat event pengiriman pesan.
+- [x] Menghubungkan Next.js ke WebSocket.
+- [x] Mengimplementasikan reconnect.
+- [x] Menambahkan fallback pengambilan pesan melalui REST.
+- [x] Menguji dua akun berbeda.
 Acceptance Criteria:
-- [ ] Pesan baru muncul pada penerima tanpa refresh.
-- [ ] Room hanya dapat diakses anggota klaim.
-- [ ] Pesan tetap tersimpan walaupun koneksi terputus.
-- [ ] Reconnect tidak membuat pesan ganda.
+- [x] Pesan baru muncul pada penerima tanpa refresh.
+- [x] Room hanya dapat diakses anggota klaim.
+- [x] Pesan tetap tersimpan walaupun koneksi terputus.
+- [x] Reconnect tidak membuat pesan ganda.
 Deliverable: Realtime messaging selesai.
 Day 20 — Notification System
 Tugas:

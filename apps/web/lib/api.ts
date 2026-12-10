@@ -1,5 +1,6 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+export const API_SOCKET_URL = new URL(API_BASE_URL).origin;
 
 let accessToken: string | null = null;
 let refreshPromise: Promise<boolean> | null = null;
@@ -25,6 +26,10 @@ export class ApiError extends Error {
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
+}
+
+export function getAccessToken() {
+  return accessToken;
 }
 
 export async function refreshAccessToken(): Promise<boolean> {

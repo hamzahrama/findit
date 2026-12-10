@@ -2,18 +2,45 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { io } from 'socket.io-client';
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { useAuth } from '@/components/auth-provider';
 import {
+  API_SOCKET_URL,
   ApiError,
   fetchClaimById,
   fetchClaimMessages,
+  getAccessToken,
+  refreshAccessToken,
   sendClaimMessage,
   type ClaimDetail,
   type ClaimMessage,
 } from '@/lib/api';
 
 const MAX_MESSAGE_LENGTH = 2000;
+
+type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
+
+function mergeMessages(
+  current: ClaimMessage[],
+  incoming: ClaimMessage[],
+): ClaimMessage[] {
+  const messages = new Map(current.map((message) => [message.id, message]));
+  for (const message of incoming) messages.set(message.id, message);
+
+  return [...messages.values()].sort(
+    (first, second) =>
+      new Date(first.createdAt).getTime() -
+        new Date(second.createdAt).getTime() ||
+      first.id.localeCompare(second.id),
+  );
+}
 
 function formatMessageDate(dateString: string): string {
   return new Intl.DateTimeFormat('id-ID', {
@@ -46,7 +73,13 @@ function ConversationContent({ claimId }: { claimId: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [sendError, setSendError] = useState('');
+  const [syncError, setSyncError] = useState('');
+  const [connectionStatus, setConnectionStatus] =
+    useState<ConnectionStatus>('connecting');
   const [reloadKey, setReloadKey] = useState(0);
+  const socketRef = useRef<ReturnType<typeof io> | null>(null);
+  const roomJoinedRef = useRef(false);
+  const messageEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -67,7 +100,7 @@ function ConversationContent({ claimId }: { claimId: string }) {
       .then(([claimData, messageData]) => {
         if (!active) return;
         setClaim(claimData);
-        setMessages(messageData);
+        setMessages((current) => mergeMessages(current, messageData));
         setError('');
       })
       .catch((err) => {
@@ -86,6 +119,119 @@ function ConversationContent({ claimId }: { claimId: string }) {
     };
   }, [authLoading, claimId, reloadKey, user]);
 
+  useEffect(() => {
+    if (authLoading || !user || !claimId) return;
+
+    let active = true;
+    let refreshingToken = false;
+    const socket = io(API_SOCKET_URL, {
+      autoConnect: false,
+      reconnection: true,
+      retries: 0,
+      auth: (callback) => callback({ token: getAccessToken() }),
+    });
+    socketRef.current = socket;
+
+    const syncMessages = async () => {
+      try {
+        const latest = await fetchClaimMessages(claimId);
+        if (active) {
+          setMessages((current) => mergeMessages(current, latest));
+          setSyncError('');
+        }
+      } catch {
+        if (active) {
+          setSyncError('Pesan terbaru gagal disinkronkan. Mencoba lagi...');
+        }
+      }
+    };
+
+    const handleConnect = () => {
+      if (!active) return;
+      roomJoinedRef.current = false;
+      setConnectionStatus('connected');
+      socket
+        .timeout(10_000)
+        .emit(
+          'claim:join',
+          { claimId },
+          (timeoutError: Error | null, result: { joined?: boolean }) => {
+            if (!active) return;
+            if (timeoutError || !result?.joined) {
+              roomJoinedRef.current = false;
+              setConnectionStatus('error');
+              setSyncError('Tidak dapat bergabung ke percakapan ini.');
+              return;
+            }
+            roomJoinedRef.current = true;
+            setSyncError('');
+            void syncMessages();
+          },
+        );
+    };
+    const handleMessage = (message: ClaimMessage) => {
+      if (active) {
+        setMessages((current) => mergeMessages(current, [message]));
+      }
+    };
+    const handleException = () => {
+      if (active) {
+        setSyncError('Koneksi realtime ditolak. Riwayat tetap dimuat melalui REST.');
+      }
+    };
+    const handleDisconnect = () => {
+      roomJoinedRef.current = false;
+      if (active) setConnectionStatus('disconnected');
+    };
+    const handleReconnectAttempt = () => {
+      if (active) setConnectionStatus('connecting');
+    };
+    const handleConnectError = (connectionError: Error) => {
+      if (!active) return;
+      setConnectionStatus('error');
+      if (
+        connectionError.message !== 'Unauthorized' ||
+        refreshingToken
+      ) {
+        return;
+      }
+
+      refreshingToken = true;
+      setConnectionStatus('connecting');
+      void refreshAccessToken().then((refreshed) => {
+        refreshingToken = false;
+        if (!active) return;
+        if (refreshed) socket.connect();
+        else setConnectionStatus('error');
+      });
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('message:new', handleMessage);
+    socket.on('exception', handleException);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('connect_error', handleConnectError);
+    socket.io.on('reconnect_attempt', handleReconnectAttempt);
+    socket.connect();
+
+    return () => {
+      active = false;
+      socket.off('connect', handleConnect);
+      socket.off('message:new', handleMessage);
+      socket.off('exception', handleException);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('connect_error', handleConnectError);
+      socket.io.off('reconnect_attempt', handleReconnectAttempt);
+      socket.disconnect();
+      socketRef.current = null;
+      roomJoinedRef.current = false;
+    };
+  }, [authLoading, claimId, user]);
+
+  useEffect(() => {
+    messageEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
@@ -99,22 +245,52 @@ function ConversationContent({ claimId }: { claimId: string }) {
     setSubmitting(true);
     setSendError('');
 
+    const socket = socketRef.current;
+    const sentOverSocket = Boolean(socket?.connected && roomJoinedRef.current);
+
     try {
-      const sent = await sendClaimMessage(claimId, cleanContent);
+      const sent =
+        sentOverSocket && socket
+          ? await new Promise<ClaimMessage>((resolve, reject) => {
+              socket
+                .timeout(10_000)
+                .emit(
+                  'message:send',
+                  { claimId, content: cleanContent },
+                  (timeoutError: Error | null, message: ClaimMessage) => {
+                    if (timeoutError) reject(timeoutError);
+                    else resolve(message);
+                  },
+                );
+            })
+          : await sendClaimMessage(claimId, cleanContent);
       setMessages((current) =>
-        current.some((message) => message.id === sent.id)
-          ? current
-          : [...current, sent],
+        mergeMessages(current, [sent]),
       );
       setContent('');
     } catch (err) {
-      setSendError(
-        err instanceof ApiError && err.status === 404
-          ? 'Percakapan tidak ditemukan atau Anda tidak memiliki akses.'
-          : err instanceof ApiError && err.status === 400
-            ? 'Pesan tidak valid. Isi pesan dan coba lagi.'
-            : 'Pesan gagal dikirim. Periksa koneksi lalu coba lagi.',
-      );
+      if (sentOverSocket) {
+        void fetchClaimMessages(claimId)
+          .then((latest) => {
+            setMessages((current) => mergeMessages(current, latest));
+            setSendError(
+              'Status pengiriman belum terkonfirmasi. Riwayat percakapan telah diperbarui; periksa sebelum mengirim ulang.',
+            );
+          })
+          .catch(() => {
+            setSendError(
+              'Status pengiriman belum terkonfirmasi. Periksa riwayat sebelum mencoba lagi.',
+            );
+          });
+      } else {
+        setSendError(
+          err instanceof ApiError && err.status === 404
+            ? 'Percakapan tidak ditemukan atau Anda tidak memiliki akses.'
+            : err instanceof ApiError && err.status === 400
+              ? 'Pesan tidak valid. Isi pesan dan coba lagi.'
+              : 'Pesan gagal dikirim. Periksa koneksi lalu coba lagi.',
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -129,6 +305,25 @@ function ConversationContent({ claimId }: { claimId: string }) {
       </main>
     );
   }
+
+  const connectionStatusLabel: Record<ConnectionStatus, string> = {
+    connecting: 'Menghubungkan...',
+    connected: 'Realtime terhubung',
+    disconnected: 'Terputus',
+    error: 'Koneksi bermasalah',
+  };
+  const connectionStatusStyle: Record<ConnectionStatus, string> = {
+    connecting: 'bg-amber-50 text-amber-700',
+    connected: 'bg-green-50 text-green-700',
+    disconnected: 'bg-gray-100 text-gray-600',
+    error: 'bg-red-50 text-red-700',
+  };
+  const connectionIndicatorStyle: Record<ConnectionStatus, string> = {
+    connecting: 'bg-amber-500',
+    connected: 'bg-green-500',
+    disconnected: 'bg-gray-400',
+    error: 'bg-red-500',
+  };
 
   return (
     <main className="min-h-screen bg-gray-50/50">
@@ -178,9 +373,21 @@ function ConversationContent({ claimId }: { claimId: string }) {
         ) : claim ? (
           <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
             <div className="border-b border-gray-100 px-5 py-5 md:px-7">
-              <p className="text-sm font-semibold text-blue-700">
-                Percakapan klaim
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-blue-700">
+                  Percakapan klaim
+                </p>
+                <span
+                  className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${connectionStatusStyle[connectionStatus]}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${connectionIndicatorStyle[connectionStatus]}`}
+                  />
+                  {connectionStatusLabel[connectionStatus]}
+                </span>
+              </div>
               <h1 className="mt-1 text-xl font-bold text-gray-900">
                 {claim.report.title}
               </h1>
@@ -196,6 +403,11 @@ function ConversationContent({ claimId }: { claimId: string }) {
               aria-live="polite"
               aria-relevant="additions text"
             >
+              {syncError && (
+                <p className="text-center text-xs text-amber-700" role="status">
+                  {syncError}
+                </p>
+              )}
               {messages.length === 0 ? (
                 <div className="flex min-h-60 items-center justify-center">
                   <p className="max-w-sm text-center text-sm leading-6 text-gray-500">
@@ -242,6 +454,7 @@ function ConversationContent({ claimId }: { claimId: string }) {
                   );
                 })
               )}
+              <div ref={messageEndRef} />
             </div>
 
             <form
