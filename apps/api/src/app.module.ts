@@ -9,6 +9,7 @@ import { ClaimsModule } from './claims/claims.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { HandoversModule } from './handovers/handovers.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { HandoversModule } from './handovers/handovers.module.js';
     MessagesModule,
     NotificationsModule,
     HandoversModule,
+    DashboardModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

@@ -56,6 +56,12 @@ Identitas pihak ditentukan dari JWT. Laporan baru menjadi `RESOLVED` setelah
 kedua pihak mengonfirmasi dalam transaksi yang sama dengan pembaruan status
 serah terima. Pembaruan dikirim sebagai notifikasi kepada kedua pihak.
 
+## Dashboard pengguna
+
+`GET /api/v1/dashboard/me` mengembalikan statistik laporan, klaim yang
+diajukan, barang yang selesai diserahterimakan, dan aktivitas terbaru untuk
+akun pada JWT aktif. Endpoint ini memerlukan autentikasi.
+
 ## Local URLs
 
 - Frontend: http://localhost:3000

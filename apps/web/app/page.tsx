@@ -315,9 +315,14 @@ export default function HomePage() {
 
             <div className="mt-9 flex flex-wrap gap-4">
               {user ? (
-                <a href="#explore" className="primary-button max-w-52">
-                  Jelajahi laporan
-                </a>
+                <>
+                  <a href="#explore" className="primary-button max-w-52">
+                    Jelajahi laporan
+                  </a>
+                  <Link href="/dashboard" className="secondary-button">
+                    Dashboard saya
+                  </Link>
+                </>
               ) : (
                 <>
                   <Link href="/register" className="nav-button px-7 py-3">

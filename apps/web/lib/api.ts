@@ -250,6 +250,28 @@ export interface NotificationsPage {
   unreadCount: number;
 }
 
+export interface UserDashboard {
+  stats: {
+    totalReports: number;
+    activeReports: number;
+    claimsSubmitted: number;
+    returnedItems: number;
+  };
+  recentActivity: Array<{
+    id: string;
+    type: 'REPORT' | 'CLAIM' | 'HANDOVER' | 'NOTIFICATION';
+    title: string;
+    description: string;
+    createdAt: string;
+  }>;
+}
+
+export async function fetchUserDashboard(
+  signal?: AbortSignal,
+): Promise<UserDashboard> {
+  return apiRequest<UserDashboard>('/dashboard/me', { signal });
+}
+
 export async function fetchNotifications(
   options: { cursor?: string; limit?: number } = {},
   signal?: AbortSignal,

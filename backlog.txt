@@ -453,18 +453,18 @@ Sprint Goal: Menyempurnakan pengalaman pengguna, membuat admin dashboard, memper
 Hasil akhir: FindIt menjadi aplikasi yang layak digunakan oleh pengguna sungguhan.
 Day 22 — User Dashboard
 Tugas:
-- [ ] Membuat halaman dashboard pengguna.
-- [ ] Menampilkan total laporan.
-- [ ] Menampilkan laporan aktif.
-- [ ] Menampilkan klaim pengguna.
-- [ ] Menampilkan barang yang berhasil dikembalikan.
-- [ ] Menampilkan aktivitas terbaru.
-- [ ] Menghubungkan data ke API.
-- [ ] Membuat loading dan empty state.
+- [x] Membuat halaman dashboard pengguna.
+- [x] Menampilkan total laporan.
+- [x] Menampilkan laporan aktif.
+- [x] Menampilkan klaim pengguna.
+- [x] Menampilkan barang yang berhasil dikembalikan.
+- [x] Menampilkan aktivitas terbaru.
+- [x] Menghubungkan data ke API.
+- [x] Membuat loading dan empty state.
 Acceptance Criteria:
-- [ ] Statistik berdasarkan akun aktif.
-- [ ] Data tidak menggunakan angka dummy.
-- [ ] Dashboard responsif.
+- [x] Statistik berdasarkan akun aktif.
+- [x] Data tidak menggunakan angka dummy.
+- [x] Dashboard responsif.
 Deliverable: User dashboard selesai.
 Day 23 — Admin Dashboard
 Tugas:
