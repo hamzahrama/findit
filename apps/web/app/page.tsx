@@ -262,7 +262,7 @@ export default function HomePage() {
                 {user.role === 'ADMIN' && (
                   <Link
                     href="/admin"
-                    className="secondary-button hidden md:inline-flex"
+                    className="secondary-button !hidden md:!inline-flex"
                   >
                     Admin
                   </Link>
@@ -273,7 +273,7 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/reports/my"
-                  className="secondary-button hidden sm:inline-flex"
+                  className="secondary-button !hidden sm:!inline-flex"
                 >
                   Laporan saya
                 </Link>

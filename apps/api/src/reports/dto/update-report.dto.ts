@@ -1,9 +1,12 @@
 import {
     IsDateString,
     IsEnum,
+    IsNumber,
     IsOptional,
     IsString,
+    Max,
     MaxLength,
+    Min,
     MinLength,
 } from 'class-validator';
 import { ReportType } from './create-report.dto.js';
@@ -36,6 +39,18 @@ export class UpdateReportDto {
     @MinLength(2)
     @MaxLength(200)
     location?: string;
+
+    @IsOptional()
+    @IsNumber({ allowNaN: false, allowInfinity: false })
+    @Min(-90)
+    @Max(90)
+    latitude?: number | null;
+
+    @IsOptional()
+    @IsNumber({ allowNaN: false, allowInfinity: false })
+    @Min(-180)
+    @Max(180)
+    longitude?: number | null;
 
     @IsOptional()
     @IsDateString()

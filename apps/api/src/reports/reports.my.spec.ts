@@ -94,6 +94,8 @@ describe('ReportsService owner-scoped report management', () => {
                 moderationReason: true,
                 moderatedById: true,
                 moderatedAt: true,
+                latitude: true,
+                longitude: true,
             }),
         );
     });

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { createReport, uploadReportImage, type ReportType } from '@/lib/api';
+import LocationPickerField from '@/components/location-picker-field';
+import type { SelectedLocation } from '@/lib/location-picker';
 
 const CATEGORIES = [
   'Elektronik',
@@ -31,7 +33,7 @@ export default function CreateReportPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
-  const [location, setLocation] = useState('');
+  const [location, setLocation] = useState<SelectedLocation | null>(null);
   const [eventDate, setEventDate] = useState('');
   const [images, setImages] = useState<SelectedImage[]>([]);
   const previewUrls = useRef(new Set<string>());
@@ -94,16 +96,29 @@ export default function CreateReportPage() {
     const cleanTitle = title.trim();
     const cleanDescription = description.trim();
     const cleanCategory = category.trim();
-    const cleanLocation = location.trim();
+    const cleanLocation = location?.address.trim() ?? '';
 
     if (
       cleanTitle.length < 3 ||
       cleanDescription.length < 10 ||
       cleanCategory.length < 2 ||
       cleanLocation.length < 2 ||
+      cleanLocation.length > 200 ||
+      !location ||
       !eventDate
     ) {
       setError('Lengkapi semua informasi dengan benar sebelum mengirim.');
+      return;
+    }
+    if (
+      !Number.isFinite(location.latitude) ||
+      location.latitude < -90 ||
+      location.latitude > 90 ||
+      !Number.isFinite(location.longitude) ||
+      location.longitude < -180 ||
+      location.longitude > 180
+    ) {
+      setError('Pilih titik lokasi yang valid sebelum mengirim laporan.');
       return;
     }
 
@@ -123,6 +138,8 @@ export default function CreateReportPage() {
         description: cleanDescription,
         category: cleanCategory,
         location: cleanLocation,
+        latitude: location.latitude,
+        longitude: location.longitude,
         eventDate,
         images: uploadedImages,
       });
@@ -288,22 +305,11 @@ export default function CreateReportPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="report-location" className="form-label">
-                    Lokasi
-                  </label>
-                  <input
-                    id="report-location"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={200}
-                    value={location}
-                    onChange={(event) => setLocation(event.target.value)}
-                    placeholder="Contoh: Perpustakaan kampus, lantai 2"
-                    className="form-input"
-                  />
-                </div>
+                <LocationPickerField
+                  value={location}
+                  onChange={setLocation}
+                  disabled={submitting}
+                />
 
                 <div>
                   <label htmlFor="report-description" className="form-label">

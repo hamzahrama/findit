@@ -6,7 +6,10 @@ import {
     IsOptional,
     IsString,
     IsUrl,
+    IsNumber,
+    Max,
     MaxLength,
+    Min,
     MinLength,
     ValidateNested,
 } from 'class-validator';
@@ -51,6 +54,18 @@ export class CreateReportDto {
     @MinLength(2)
     @MaxLength(200)
     location!: string;
+
+    @IsOptional()
+    @IsNumber({ allowNaN: false, allowInfinity: false })
+    @Min(-90)
+    @Max(90)
+    latitude?: number | null;
+
+    @IsOptional()
+    @IsNumber({ allowNaN: false, allowInfinity: false })
+    @Min(-180)
+    @Max(180)
+    longitude?: number | null;
 
     @IsDateString()
     eventDate!: string;

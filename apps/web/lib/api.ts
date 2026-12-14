@@ -15,6 +15,40 @@ export interface User {
   createdAt: string;
 }
 
+export interface LocationSearchResult {
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export type ReverseLocationResult = LocationSearchResult;
+
+export async function searchLocations(
+  query: string,
+  signal?: AbortSignal,
+): Promise<LocationSearchResult[]> {
+  const searchParams = new URLSearchParams({ query });
+  return apiRequest<LocationSearchResult[]>(
+    `/locations/search?${searchParams.toString()}`,
+    { signal },
+  );
+}
+
+export async function reverseGeocodeLocation(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal,
+): Promise<ReverseLocationResult> {
+  const searchParams = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+  });
+  return apiRequest<ReverseLocationResult>(
+    `/locations/reverse?${searchParams.toString()}`,
+    { signal },
+  );
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -148,6 +182,8 @@ export interface ReportItem {
   description: string;
   category: string;
   location: string;
+  latitude?: number | null;
+  longitude?: number | null;
   eventDate: string;
   status: ReportStatus;
   moderationStatus?: ReportModerationStatus;
@@ -537,6 +573,8 @@ export interface CreateReportInput {
   description: string;
   category: string;
   location: string;
+  latitude?: number;
+  longitude?: number;
   eventDate: string;
   images: CreateReportImageInput[];
 }

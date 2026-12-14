@@ -12,6 +12,7 @@ import { HandoversModule } from './handovers/handovers.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { MatchesModule } from './matches/matches.module.js';
+import { LocationsModule } from './locations/locations.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { MatchesModule } from './matches/matches.module.js';
     ReportsModule,
     ClaimsModule,
     MessagesModule,
+    LocationsModule,
     NotificationsModule,
     HandoversModule,
     DashboardModule,

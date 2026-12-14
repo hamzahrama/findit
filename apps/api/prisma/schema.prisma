@@ -103,6 +103,8 @@ model Report {
   description      String                 @db.Text
   category         String
   location         String
+  latitude         Float?
+  longitude        Float?
   eventDate        DateTime
   status           ReportStatus           @default(ACTIVE)
   moderationStatus ReportModerationStatus @default(PENDING)

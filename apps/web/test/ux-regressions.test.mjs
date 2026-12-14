@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
+  createReport,
   refreshAccessToken,
   setAccessToken,
 } from '../lib/api.ts';
 import { notificationHref } from '../lib/notification-routing.ts';
 import { getReportEmptyState } from '../lib/report-empty-state.ts';
+import {
+  createSelectedLocation,
+  geolocationErrorMessage,
+  getCurrentDeviceCoordinates,
+} from '../lib/location-picker.ts';
 
 const originalFetch = globalThis.fetch;
 
@@ -59,6 +65,85 @@ describe('report empty state', () => {
       getReportEmptyState(true).title,
       'Tidak ada laporan yang cocok',
     );
+  });
+});
+
+describe('interactive report location', () => {
+  it('keeps the selected address and valid coordinates as one value', () => {
+    assert.deepEqual(
+      createSelectedLocation('  Central Library  ', -6.2, 106.8),
+      {
+        address: 'Central Library',
+        latitude: -6.2,
+        longitude: 106.8,
+      },
+    );
+    assert.equal(createSelectedLocation('Invalid', 91, 106.8), null);
+    assert.equal(createSelectedLocation('x'.repeat(201), 0, 0), null);
+  });
+
+  it('requests device coordinates only when invoked and reports permission errors', async () => {
+    let options;
+    const geolocation = {
+      getCurrentPosition(success, _failure, requestOptions) {
+        options = requestOptions;
+        success({ coords: { latitude: -6.2, longitude: 106.8 } });
+      },
+    };
+
+    assert.deepEqual(await getCurrentDeviceCoordinates(geolocation), {
+      latitude: -6.2,
+      longitude: 106.8,
+      accuracy: null,
+    });
+    assert.equal(options.enableHighAccuracy, true);
+    assert.match(
+      geolocationErrorMessage({ code: 1 }),
+      /Izin lokasi ditolak/,
+    );
+    assert.match(
+      geolocationErrorMessage({ code: 3 }),
+      /melewati batas waktu/,
+    );
+    assert.match(
+      geolocationErrorMessage({ code: 2 }),
+      /tidak tersedia/,
+    );
+    await assert.rejects(
+      getCurrentDeviceCoordinates({
+        getCurrentPosition(_success, failure) {
+          failure({ code: 1 });
+        },
+      }),
+      { code: 1 },
+    );
+  });
+
+  it('sends the selected address and coordinate pair with a new report', async () => {
+    let requestBody;
+    setAccessToken('test-access-token');
+    globalThis.fetch = async (_input, init) => {
+      requestBody = JSON.parse(init.body);
+      return new Response(JSON.stringify({ id: 'report-1' }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    await createReport({
+      type: 'LOST',
+      title: 'Lost wallet',
+      description: 'A wallet was lost near the library.',
+      category: 'Wallet',
+      location: 'Central Library',
+      latitude: -6.2,
+      longitude: 106.8,
+      eventDate: '2026-12-01',
+    });
+
+    assert.equal(requestBody.location, 'Central Library');
+    assert.equal(requestBody.latitude, -6.2);
+    assert.equal(requestBody.longitude, 106.8);
   });
 });
 

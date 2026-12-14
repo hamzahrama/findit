@@ -30,6 +30,42 @@ const REPORT_INCLUDE = {
     },
 };
 
+function validateCoordinatePair(
+    latitude: number | null | undefined,
+    longitude: number | null | undefined,
+) {
+    const hasLatitude = latitude !== undefined;
+    const hasLongitude = longitude !== undefined;
+
+    if (hasLatitude !== hasLongitude) {
+        throw new BadRequestException(
+            'Latitude and longitude must be provided together',
+        );
+    }
+
+    if (
+        (!hasLatitude && !hasLongitude) ||
+        (latitude === null && longitude === null)
+    ) {
+        return;
+    }
+
+    if (
+        latitude === null ||
+        latitude === undefined ||
+        longitude === null ||
+        longitude === undefined ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+    ) {
+        throw new BadRequestException('Coordinates are invalid');
+    }
+}
+
 function buildReportWhere(query: ListReportsDto, userId?: string) {
     const search = query.q?.trim();
     const category = query.category?.trim();
@@ -102,6 +138,8 @@ export class ReportsService {
     ) {}
 
     async create(userId: string, dto: CreateReportDto) {
+        validateCoordinatePair(dto.latitude, dto.longitude);
+
         if (dto.images && dto.images.length > 0) {
             for (const img of dto.images) {
                 if (!img.storagePath) {
@@ -125,6 +163,12 @@ export class ReportsService {
                 description: dto.description.trim(),
                 category: dto.category.trim(),
                 location: dto.location.trim(),
+                ...(dto.latitude != null && dto.longitude != null
+                    ? {
+                          latitude: dto.latitude,
+                          longitude: dto.longitude,
+                      }
+                    : {}),
                 eventDate: new Date(dto.eventDate),
                 moderationStatus: 'PENDING',
                 ...(dto.images && dto.images.length > 0
@@ -177,6 +221,8 @@ export class ReportsService {
                               moderationReason: true,
                               moderatedById: true,
                               moderatedAt: true,
+                              latitude: true,
+                              longitude: true,
                           }
                         : {}),
                 },
@@ -222,6 +268,8 @@ export class ReportsService {
                 moderationReason: true,
                 moderatedById: true,
                 moderatedAt: true,
+                latitude: true,
+                longitude: true,
             },
         });
 
@@ -239,6 +287,8 @@ export class ReportsService {
             description?: string;
             category?: string;
             location?: string;
+            latitude?: number | null;
+            longitude?: number | null;
             eventDate?: Date;
             moderationStatus?: ReportModerationStatus;
             moderationReason?: string | null;
@@ -246,13 +296,32 @@ export class ReportsService {
             moderatedById?: string | null;
         } = {};
 
+        const hasLatitude = dto.latitude !== undefined;
+        const hasLongitude = dto.longitude !== undefined;
+        validateCoordinatePair(dto.latitude, dto.longitude);
+        if ((hasLatitude || hasLongitude) && dto.location === undefined) {
+            throw new BadRequestException(
+                'Location is required when coordinates are updated',
+            );
+        }
+
         if (dto.type !== undefined) data.type = dto.type;
         if (dto.title !== undefined) data.title = dto.title.trim();
         if (dto.description !== undefined) {
             data.description = dto.description.trim();
         }
         if (dto.category !== undefined) data.category = dto.category.trim();
-        if (dto.location !== undefined) data.location = dto.location.trim();
+        if (dto.location !== undefined) {
+            data.location = dto.location.trim();
+            if (!hasLatitude && !hasLongitude) {
+                data.latitude = null;
+                data.longitude = null;
+            }
+        }
+        if (hasLatitude && hasLongitude) {
+            data.latitude = dto.latitude;
+            data.longitude = dto.longitude;
+        }
         if (dto.eventDate !== undefined) {
             data.eventDate = new Date(dto.eventDate);
         }
