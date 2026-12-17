@@ -1,0 +1,38 @@
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: 'html',
+  use: {
+    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  webServer: [
+    {
+      command: 'DOTENV_CONFIG_PATH=../api/.env.test pnpm --dir ../api start:dev',
+      url: 'http://localhost:3001/api/v1',
+      reuseExistingServer: true,
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        PORT: '3001',
+        WEB_ORIGIN: 'http://localhost:3000',
+      },
+    },
+    {
+      command: 'pnpm dev',
+      url: 'http://localhost:3000',
+      reuseExistingServer: true,
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        NEXT_PUBLIC_API_URL: 'http://localhost:3001/api/v1',
+      },
+    },
+  ],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+});
