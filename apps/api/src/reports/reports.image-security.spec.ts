@@ -13,6 +13,7 @@ describe('Report Image Upload Security', () => {
     let storageService: StorageService;
     let reportsService: ReportsService;
     let mockInfo: ReturnType<typeof vi.fn>;
+    let mockDownload: ReturnType<typeof vi.fn>;
     let mockCreateSignedUploadUrl: ReturnType<typeof vi.fn>;
     let mockGetPublicUrl: ReturnType<typeof vi.fn>;
     let mockPrismaCreate: ReturnType<typeof vi.fn>;
@@ -23,7 +24,14 @@ describe('Report Image Upload Security', () => {
         process.env.SUPABASE_STORAGE_BUCKET = 'report-images';
 
         storageService = new StorageService();
-        mockInfo = vi.fn();
+        mockInfo = vi.fn().mockResolvedValue({
+            data: { size: 204800, contentType: 'image/jpeg' },
+            error: null,
+        });
+        mockDownload = vi.fn().mockResolvedValue({
+            data: new Blob([new Uint8Array([0xff, 0xd8, 0xff])]),
+            error: null,
+        });
         mockCreateSignedUploadUrl = vi.fn();
         mockGetPublicUrl = vi.fn((path: string) => ({
             data: {
@@ -38,6 +46,7 @@ describe('Report Image Upload Security', () => {
                     createSignedUploadUrl: mockCreateSignedUploadUrl,
                     getPublicUrl: mockGetPublicUrl,
                     info: mockInfo,
+                    download: mockDownload,
                 }),
             },
         };

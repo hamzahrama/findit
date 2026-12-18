@@ -8,13 +8,37 @@ import {
 import { AppModule } from './app.module.js';
 import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
+import type { NextFunction, Request, Response } from 'express';
+import { getAllowedOrigins, validateProductionEnvironment } from './security-config.js';
 
 async function bootstrap() {
+  validateProductionEnvironment();
   const app = await NestFactory.create(AppModule);
+  const isProduction = process.env.NODE_ENV === 'production';
+  const allowedOrigins = getAllowedOrigins();
 
   app.enableCors({
-    origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
+    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Origin not allowed by CORS'));
+    },
     credentials: true,
+  });
+
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('X-Frame-Options', 'DENY');
+    response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    const forwardedProtocol = _request.headers['x-forwarded-proto'];
+    const isHttps = _request.secure || forwardedProtocol === 'https';
+    if (isProduction && isHttps) {
+      response.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
   });
 
   app.use(cookieParser());
@@ -35,12 +59,13 @@ async function bootstrap() {
     .setVersion('1.0.0')
     .build();
 
-  const swaggerDocument = SwaggerModule.createDocument(
-    app,
-    swaggerConfig,
-  );
-
-  SwaggerModule.setup('api/v1/docs', app, swaggerDocument);
+  if (!isProduction || process.env.ENABLE_SWAGGER === 'true') {
+    const swaggerDocument = SwaggerModule.createDocument(
+      app,
+      swaggerConfig,
+    );
+    SwaggerModule.setup('api/v1/docs', app, swaggerDocument);
+  }
 
   app.enableShutdownHooks();
 

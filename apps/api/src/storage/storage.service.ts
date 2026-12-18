@@ -22,6 +22,34 @@ const MIME_TO_EXT: Record<string, string> = {
     'image/webp': '.webp',
 };
 
+export function detectImageMimeType(bytes: Uint8Array): string | null {
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+        return 'image/jpeg';
+    }
+    if (
+        bytes.length >= 8 &&
+        bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e &&
+        bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a &&
+        bytes[6] === 0x1a && bytes[7] === 0x0a
+    ) {
+        return 'image/png';
+    }
+    if (
+        bytes.length >= 12 &&
+        bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 &&
+        bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 &&
+        bytes[10] === 0x42 && bytes[11] === 0x50
+    ) {
+        return 'image/webp';
+    }
+    return null;
+}
+
+function isSafeStoragePath(storagePath: string): boolean {
+    return storagePath.split('/').length === 3 &&
+        storagePath.split('/').every((segment) => /^[a-zA-Z0-9._-]+$/.test(segment));
+}
+
 @Injectable()
 export class StorageService {
     private client: SupabaseClient | null = null;
@@ -111,7 +139,7 @@ export class StorageService {
         const expectedPrefix = `reports/${userId}/`;
         if (
             !storagePath.startsWith(expectedPrefix) ||
-            storagePath.includes('..')
+            !isSafeStoragePath(storagePath)
         ) {
             throw new ForbiddenException(
                 'Invalid storagePath: image does not belong to current user',
@@ -149,6 +177,22 @@ export class StorageService {
         ) {
             throw new BadRequestException(
                 'Uploaded image has unsupported MIME type',
+            );
+        }
+
+        const { data: file, error: downloadError } = await supabase.storage
+            .from(this.bucket)
+            .download(storagePath);
+        if (downloadError || !file) {
+            throw new BadRequestException('Uploaded image could not be read');
+        }
+
+        const detectedMimeType = detectImageMimeType(
+            new Uint8Array(await file.arrayBuffer()),
+        );
+        if (detectedMimeType !== data.contentType) {
+            throw new BadRequestException(
+                'Uploaded image content does not match its MIME type',
             );
         }
     }

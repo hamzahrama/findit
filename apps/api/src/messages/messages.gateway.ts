@@ -20,12 +20,14 @@ import type { AccessPayload } from '../auth/jwt-auth.guard.js';
 import { JoinClaimEventDto } from './dto/join-claim-event.dto.js';
 import { SendClaimMessageEventDto } from './dto/send-claim-message-event.dto.js';
 import { MessagesService } from './messages.service.js';
+import { getAllowedOrigins } from '../security-config.js';
 
+const allowedOrigins = getAllowedOrigins();
 const claimRoom = (claimId: string) => `claim:${claimId}`;
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
+    origin: allowedOrigins,
     credentials: true,
   },
 })

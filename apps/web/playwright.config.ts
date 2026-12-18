@@ -13,8 +13,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'DOTENV_CONFIG_PATH=../api/.env.test pnpm --dir ../api start:dev',
-      url: 'http://localhost:3001/api/v1',
+      command: "sh -c 'set -a; . ../api/.env.test; set +a; DATABASE_URL=\"$TEST_DATABASE_URL\" pnpm --dir ../api start:dev'",
+      url: 'http://localhost:3001/api/v1/health',
       reuseExistingServer: true,
       timeout: 120_000,
       env: {

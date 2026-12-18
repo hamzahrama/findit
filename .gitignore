@@ -24,6 +24,10 @@ coverage/
 # Prisma
 generated/
 
+# Playwright
+apps/web/playwright-report/
+apps/web/test-results/
+
 # Logs
 *.log
 npm-debug.log*

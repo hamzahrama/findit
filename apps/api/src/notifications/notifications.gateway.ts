@@ -9,14 +9,16 @@ import { isUUID } from 'class-validator';
 import type { Namespace, Socket } from 'socket.io';
 import type { AccessPayload } from '../auth/jwt-auth.guard.js';
 import type { NotificationEventPayload } from './notifications.types.js';
+import { getAllowedOrigins } from '../security-config.js';
 
 const userRoom = (userId: string) => `user:${userId}`;
+const allowedOrigins = getAllowedOrigins();
 
 @Injectable()
 @WebSocketGateway({
     namespace: '/notifications',
     cors: {
-        origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
+        origin: allowedOrigins,
         credentials: true,
     },
 })

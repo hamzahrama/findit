@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client.js';
-import { getLocalE2eDatabaseUrl } from '../src/e2e-test-database.js';
+import { PrismaClient } from '../generated/prisma/client.js';
+import { getLocalE2eDatabaseUrl } from '../dist/e2e-test-database.js';
 
 config({ path: '.env.test' });
 const url = getLocalE2eDatabaseUrl(process.env.TEST_DATABASE_URL);
