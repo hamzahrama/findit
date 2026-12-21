@@ -93,7 +93,7 @@ test('two-user claim, realtime message, and handover journey', async ({ browser,
     const messagePageB = await contextB.newPage();
     await messagePageA.goto(`/claims/${claimId}/messages`);
     await messagePageB.goto(`/claims/${claimId}/messages`);
-    await expect(messagePageA.getByRole('status')).toContainText(/terhubung|menghubungkan/i);
+    await expect(messagePageA.getByText('Realtime terhubung', { exact: true })).toBeVisible();
     await messagePageB.getByLabel('Tulis pesan').fill(`Realtime ${suffix}`);
     await messagePageB.getByRole('button', { name: 'Kirim pesan' }).click();
     await expect(messagePageA.getByText(`Realtime ${suffix}`)).toBeVisible({ timeout: 15_000 });

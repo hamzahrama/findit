@@ -15,7 +15,7 @@ export default defineConfig({
     {
       command: "sh -c 'set -a; . ../api/.env.test; set +a; DATABASE_URL=\"$TEST_DATABASE_URL\" pnpm --dir ../api start:dev'",
       url: 'http://localhost:3001/api/v1/health',
-      reuseExistingServer: true,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         ...process.env,
@@ -26,7 +26,7 @@ export default defineConfig({
     {
       command: 'pnpm dev',
       url: 'http://localhost:3000',
-      reuseExistingServer: true,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         ...process.env,
