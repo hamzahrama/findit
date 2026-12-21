@@ -10,6 +10,8 @@ import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { getAllowedOrigins, validateProductionEnvironment } from './security-config.js';
+import { correlationIdMiddleware } from './observability/correlation-id.middleware.js';
+import { ObservabilityInterceptor } from './observability/observability.interceptor.js';
 
 async function bootstrap() {
   validateProductionEnvironment();
@@ -42,6 +44,8 @@ async function bootstrap() {
   });
 
   app.use(cookieParser());
+  app.use(correlationIdMiddleware);
+  app.useGlobalInterceptors(app.get(ObservabilityInterceptor));
 
   app.useGlobalPipes(
     new ValidationPipe({
