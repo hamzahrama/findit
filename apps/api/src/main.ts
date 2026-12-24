@@ -14,8 +14,13 @@ import { correlationIdMiddleware } from './observability/correlation-id.middlewa
 import { ObservabilityInterceptor } from './observability/observability.interceptor.js';
 
 async function bootstrap() {
+  console.info('[BOOT-DIAG] Environment validation started');
   validateProductionEnvironment();
+  console.info('[BOOT-DIAG] Environment validation completed');
+
+  console.info('[BOOT-DIAG] NestFactory.create started');
   const app = await NestFactory.create(AppModule);
+  console.info('[BOOT-DIAG] NestFactory.create completed');
   const isProduction = process.env.NODE_ENV === 'production';
   const allowedOrigins = getAllowedOrigins();
 
@@ -75,7 +80,9 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT) || 3001;
 
+  console.info('[BOOT-DIAG] app.listen started');
   await app.listen(port);
+  console.info('[BOOT-DIAG] app.listen completed');
 
   console.log(`FindIt API running on port ${port}`);
   console.log(`Swagger: http://localhost:${port}/api/v1/docs`);
