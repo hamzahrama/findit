@@ -8,9 +8,22 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor(pool: pg.Pool) {
+  constructor(pool?: pg.Pool) {
+    const databaseUrl = process.env.DATABASE_URL;
+    if (!pool && !databaseUrl) {
+      throw new Error('DATABASE_URL is not configured');
+    }
+
+    const url = databaseUrl ? new URL(databaseUrl) : undefined;
+    const resolvedPool = pool ?? new pg.Pool({
+      connectionString: databaseUrl,
+      ssl: url && ['localhost', '127.0.0.1', '::1'].includes(url.hostname)
+        ? false
+        : { rejectUnauthorized: true },
+    });
+
     super({
-      adapter: new PrismaPg(pool),
+      adapter: new PrismaPg(resolvedPool),
     });
   }
 

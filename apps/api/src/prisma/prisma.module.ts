@@ -36,10 +36,12 @@ import { PrismaService } from './prisma.service.js';
             database: decodeURIComponent(url.pathname.slice(1)),
             user: decodeURIComponent(url.username),
             password: decodeURIComponent(url.password),
-            ssl: {
-              rejectUnauthorized: true,
-              servername: hostname,
-            },
+            ssl: hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
+              ? false
+              : {
+                  rejectUnauthorized: true,
+                  servername: hostname,
+                },
             max: 5,
             connectionTimeoutMillis: 15000,
           });
