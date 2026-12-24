@@ -18,28 +18,49 @@ import { PrismaService } from './prisma.service.js';
         const url = new URL(connectionString);
         const hostname = url.hostname;
 
-        // Resolve Neon hostname to IPv4.
-        const { address } = await dns.lookup(hostname, {
-          family: 4,
-        });
+        console.info('[DB-DIAG] DNS lookup started');
+        const dnsStartedAt = Date.now();
 
-        const pool = new pg.Pool({
-          host: address,
-          port: Number(url.port || 5432),
-          database: decodeURIComponent(url.pathname.slice(1)),
-          user: decodeURIComponent(url.username),
-          password: decodeURIComponent(url.password),
+        try {
+          const { address } = await dns.lookup(hostname, {
+            family: 4,
+          });
 
-          ssl: {
-            rejectUnauthorized: true,
-            servername: hostname,
-          },
+          console.info('[DB-DIAG] DNS lookup completed', {
+            durationMs: Date.now() - dnsStartedAt,
+          });
 
-          max: 5,
-          connectionTimeoutMillis: 15000,
-        });
+          const pool = new pg.Pool({
+            host: address,
+            port: Number(url.port || 5432),
+            database: decodeURIComponent(url.pathname.slice(1)),
+            user: decodeURIComponent(url.username),
+            password: decodeURIComponent(url.password),
+            ssl: {
+              rejectUnauthorized: true,
+              servername: hostname,
+            },
+            max: 5,
+            connectionTimeoutMillis: 15000,
+          });
 
-        return new PrismaService(pool);
+          return new PrismaService(pool);
+        } catch (error) {
+          const diagnosticError = error as {
+            name?: string;
+            code?: string;
+            syscall?: string;
+          };
+
+          console.error('[DB-DIAG] DNS or pool initialization failed', {
+            durationMs: Date.now() - dnsStartedAt,
+            name: diagnosticError?.name,
+            code: diagnosticError?.code,
+            syscall: diagnosticError?.syscall,
+          });
+
+          throw error;
+        }
       },
     },
   ],

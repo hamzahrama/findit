@@ -15,7 +15,30 @@ export class PrismaService
   }
 
   async onModuleInit() {
-    await this.$connect();
+    const startedAt = Date.now();
+
+    console.info('[DB-DIAG] Prisma connect started');
+
+    try {
+      await this.$connect();
+
+      console.info('[DB-DIAG] Prisma connect completed', {
+        durationMs: Date.now() - startedAt,
+      });
+    } catch (error) {
+      const diagnosticError = error as {
+        name?: string;
+        code?: string;
+      };
+
+      console.error('[DB-DIAG] Prisma connect failed', {
+        durationMs: Date.now() - startedAt,
+        name: diagnosticError?.name,
+        code: diagnosticError?.code,
+      });
+
+      throw error;
+    }
   }
 
   async onModuleDestroy() {
